@@ -1,0 +1,157 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import AppLogo from '@/components/ui/AppLogo';
+import Icon from '@/components/ui/AppIcon';
+
+const navLinks = [
+  { label: 'Experiences', href: '/#experiences' },
+  { label: 'Our Hosts', href: '/#hosts' },
+  { label: 'Our Story', href: '/about' },
+  { label: 'Gallery', href: '/gallery' },
+  { label: 'Private', href: '/private-experiences' },
+  { label: 'FAQ', href: '/faq' },
+];
+
+export default function Header() {
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 60);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    if (menuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [menuOpen]);
+
+  return (
+    <>
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
+          isScrolled
+            ? 'bg-background/95 backdrop-blur-md border-b border-border shadow-[0_2px_24px_rgba(124,58,237,0.2)]'
+            : 'bg-transparent'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16 lg:h-20">
+            {/* Logo */}
+            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group flex-shrink-0">
+              <AppLogo
+                size={32}
+                className="transition-transform duration-300 group-hover:scale-105 sm:w-9 sm:h-9"
+              />
+              <div className="flex flex-col leading-none">
+                <span className="font-fraunces text-sm sm:text-base font-semibold text-foreground tracking-tight leading-none">
+                  HIDDEN ROAD
+                </span>
+                <span className="text-[9px] sm:text-[10px] font-medium text-lime uppercase tracking-[0.2em] leading-none mt-0.5">
+                  TOUR
+                </span>
+              </div>
+            </Link>
+
+            {/* Desktop Nav */}
+            <nav className="hidden lg:flex items-center gap-5 xl:gap-7">
+              {navLinks?.map((link) => (
+                <Link
+                  key={link?.label}
+                  href={link?.href}
+                  className="text-sm font-medium text-foreground/60 hover:text-foreground transition-colors relative group"
+                >
+                  {link?.label}
+                  <span className="absolute -bottom-0.5 left-0 w-0 h-px bg-lime group-hover:w-full transition-all duration-300" />
+                </Link>
+              ))}
+            </nav>
+
+            {/* CTAs */}
+            <div className="hidden lg:flex items-center gap-3 xl:gap-4">
+              <a
+                href="https://wa.me/919774412301"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 text-sm font-medium text-foreground/50 hover:text-foreground transition-colors"
+              >
+                <Icon name="MessageCircleIcon" size={15} className="text-lime" />
+                WhatsApp
+              </a>
+              <Link
+                href="/#booking"
+                className="relative overflow-hidden font-semibold text-sm px-5 py-2.5 rounded-full transition-all duration-300 hover:scale-105 tracking-wide text-background"
+                style={{ background: 'linear-gradient(135deg, #7C3AED, #EC4899)' }}
+              >
+                BOOK NOW
+              </Link>
+            </div>
+
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="lg:hidden p-2 text-foreground rounded-lg hover:bg-foreground/10 transition-colors"
+              aria-label="Toggle menu"
+            >
+              <Icon name={menuOpen ? 'XIcon' : 'MenuIcon'} size={22} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Menu Overlay */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-background/98 backdrop-blur-lg lg:hidden flex flex-col"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div
+            className="flex flex-col h-full px-5 sm:px-8 pt-20 sm:pt-24 pb-8 safe-area-bottom"
+            onClick={(e) => e?.stopPropagation()}
+          >
+            <nav className="flex flex-col gap-0.5 flex-1">
+              {navLinks?.map((link, i) => (
+                <Link
+                  key={link?.label}
+                  href={link?.href}
+                  onClick={() => setMenuOpen(false)}
+                  className="text-xl sm:text-2xl font-fraunces font-medium text-foreground py-3.5 border-b border-border hover:text-lime transition-colors flex items-center justify-between group"
+                  style={{ animationDelay: `${i * 60}ms` }}
+                >
+                  {link?.label}
+                  <span className="text-foreground/20 group-hover:text-lime transition-colors text-base">→</span>
+                </Link>
+              ))}
+            </nav>
+            <div className="flex flex-col gap-3 mt-8 pb-safe">
+              <Link
+                href="/#booking"
+                onClick={() => setMenuOpen(false)}
+                className="w-full font-semibold text-base py-4 rounded-2xl text-center tracking-wide text-white"
+                style={{ background: 'linear-gradient(135deg, #7C3AED, #EC4899)' }}
+              >
+                BOOK NOW
+              </Link>
+              <a
+                href="https://wa.me/919774412301"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full border border-border text-foreground font-medium text-base py-4 rounded-2xl text-center flex items-center justify-center gap-2 hover:bg-foreground/5 transition-colors"
+              >
+                <Icon name="MessageCircleIcon" size={18} className="text-lime" />
+                WhatsApp Us
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,43 @@
+import React from 'react';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import EveningHero from '@/app/evening-experience-detail/components/EveningHero';
+import EveningBookingWidget from '@/app/evening-experience-detail/components/EveningBookingWidget';
+import EveningTimeline from '@/app/evening-experience-detail/components/EveningTimeline';
+import EveningInclusions from '@/app/evening-experience-detail/components/EveningInclusions';
+import EveningPracticalInfo from '@/app/evening-experience-detail/components/EveningPracticalInfo';
+import MobileBookingBar from '@/app/components/MobileBookingBar';
+import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
+
+export const metadata = {
+  title: 'Alleppey After Hours — Hidden Road Tour',
+  description: 'Golden hour coast, beach football, village exploration, local history and private Kerala dinner. An evening with real Alleppey. Max 10 guests.',
+};
+
+export default function EveningExperiencePage() {
+  return (
+    <>
+      <Header />
+      <ScrollAnimationInit />
+      <main className="pb-20 lg:pb-0">
+        <EveningHero />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="grid lg:grid-cols-3 gap-10 items-start">
+            <div className="lg:col-span-2 space-y-12">
+              <EveningTimeline />
+              <EveningInclusions />
+              <EveningPracticalInfo />
+            </div>
+            <div className="lg:col-span-1">
+              <div className="sticky top-24">
+                <EveningBookingWidget />
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+      <Footer />
+      <MobileBookingBar />
+    </>
+  );
+}
