@@ -1,45 +1,45 @@
 import React from 'react';
 import Link from 'next/link';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 
 const hosts = [
-{
-  name: 'Arun',
-  neighborhood: 'Kuttanad',
-  hometown: 'Kuttanad, Alleppey',
-  languages: 'Malayalam, English, Hindi',
-  interests: 'Backwater routes, local food, village history',
-  quote: 'I grew up riding these roads. There are places here that most visitors will never find on Google.',
-  story: 'Born and raised around Kuttanad, Arun knows the village roads, the best local food spots and exactly where to stop when the light turns golden. He has been guiding small groups through Alleppey\'s backwaters and villages since 2019.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1b346009c-1763295401809.png",
-  imageAlt: 'Young Indian man in casual clothes smiling warmly, natural outdoor light, authentic portrait',
-  accentColor: '#A3E635',
-},
-{
-  name: 'Priya',
-  neighborhood: 'Alleppey Town',
-  hometown: 'Alleppey Town, Kerala',
-  languages: 'Malayalam, English',
-  interests: 'Local heritage, storytelling, coastal culture',
-  quote: 'Every road here has a story. Most people just need someone to tell it to them.',
-  story: 'Priya grew up near the beach and knows every corner of Alleppey\'s history. She studied local heritage before joining Hidden Road Tours and brings a storyteller\'s eye to every experience.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1ba51baaa-1763300497322.png",
-  imageAlt: 'Young Indian woman with warm smile, natural light outdoor portrait, authentic and approachable',
-  accentColor: '#EC4899',
-},
-{
-  name: 'Vineesh',
-  neighborhood: 'Punnamada',
-  hometown: 'Punnamada, Alleppey',
-  languages: 'Malayalam, English, Basic German',
-  interests: 'Fishing culture, backwater routes, local food',
-  quote: 'The fishermen here start their day at 4 AM. If you want to understand Alleppey, that\'s where you begin.',
-  story: 'Vineesh grew up watching the fishermen at Punnamada Lake. He knows the backwater routes, the local fishermen by name and the best spots to see Alleppey away from the tourist path.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1b346009c-1763295401809.png",
-  imageAlt: 'Young Indian man with friendly expression, outdoor natural lighting, genuine smile',
-  accentColor: '#38BDF8',
-}];
-
+  {
+    name: 'Arun',
+    neighborhood: 'Kuttanad',
+    hometown: 'Kuttanad, Alleppey',
+    languages: 'Malayalam, English, Hindi',
+    interests: 'Backwater routes, local food, village history',
+    quote: 'I grew up riding these roads. There are places here that most visitors will never find on Google.',
+    story: 'Born and raised around Kuttanad, Arun knows the village roads, the best local food spots and exactly where to stop when the light turns golden. He has been guiding small groups through Alleppey\'s backwaters and villages since 2019.',
+    image: "https://img.rocket.new/generatedImages/rocket_gen_img_1b346009c-1763295401809.png",
+    imageAlt: 'Young Indian man in casual clothes smiling warmly, natural outdoor light, authentic portrait',
+    accentColor: '#A3E635',
+  },
+  {
+    name: 'Priya',
+    neighborhood: 'Alleppey Town',
+    hometown: 'Alleppey Town, Kerala',
+    languages: 'Malayalam, English',
+    interests: 'Local heritage, storytelling, coastal culture',
+    quote: 'Every road here has a story. Most people just need someone to tell it to them.',
+    story: 'Priya grew up near the beach and knows every corner of Alleppey\'s history. She studied local heritage before joining Hidden Road Tours and brings a storyteller\'s eye to every experience.',
+    image: "https://img.rocket.new/generatedImages/rocket_gen_img_1ba51baaa-1763300497322.png",
+    imageAlt: 'Young Indian woman with warm smile, natural light outdoor portrait, authentic and approachable',
+    accentColor: '#EC4899',
+  },
+  {
+    name: 'Vineesh',
+    neighborhood: 'Punnamada',
+    hometown: 'Punnamada, Alleppey',
+    languages: 'Malayalam, English, Basic German',
+    interests: 'Fishing culture, backwater routes, local food',
+    quote: 'The fishermen here start their day at 4 AM. If you want to understand Alleppey, that\'s where you begin.',
+    story: 'Vineesh grew up watching the fishermen at Punnamada Lake. He knows the backwater routes, the local fishermen by name and the best spots to see Alleppey away from the tourist path.',
+    image: "https://img.rocket.new/generatedImages/rocket_gen_img_1b346009c-1763295401809.png",
+    imageAlt: 'Young Indian man with friendly expression, outdoor natural lighting, genuine smile',
+    accentColor: '#38BDF8',
+  }
+];
 
 export default function HostsSection() {
   return (
@@ -63,18 +63,20 @@ export default function HostsSection() {
         {/* Host Cards */}
         <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5 sm:gap-6 md:gap-7">
           {hosts?.map((host, i) =>
-          <div
-            key={host?.name}
-            className="group animate-on-scroll bg-card border border-border rounded-3xl overflow-hidden card-hover"
-            style={{ transitionDelay: `${i * 120}ms` }}>
+            <div
+              key={host?.name}
+              className="group animate-on-scroll bg-card border border-border rounded-3xl overflow-hidden card-hover"
+              style={{ transitionDelay: `${i * 120}ms` }}>
               {/* Photo */}
-              <div className="relative aspect-[3/4] overflow-hidden">
-                <AppImage
-                src={host?.image}
-                alt={host?.imageAlt}
-                fill
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" />
+              <div className="relative overflow-hidden" style={{ aspectRatio: '3/4' }}>
+                <Image
+                  src={host?.image}
+                  alt={host?.imageAlt}
+                  fill
+                  className="object-cover transition-transform duration-700 group-hover:scale-105"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  loading="lazy"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4">
                   <p className="text-foreground font-fraunces text-xl font-medium">{host?.name}</p>
@@ -119,6 +121,6 @@ export default function HostsSection() {
           </Link>
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }

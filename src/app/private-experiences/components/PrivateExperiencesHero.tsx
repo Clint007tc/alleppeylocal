@@ -1,17 +1,18 @@
 import React from 'react';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 
 export default function PrivateExperiencesHero() {
   return (
-    <section className="relative w-full h-[55vh] sm:h-[62vh] md:h-[72vh] overflow-hidden">
-      <AppImage
+    <section className="relative w-full overflow-hidden" style={{ height: 'clamp(320px, 65vh, 580px)' }}>
+      <Image
         src="https://img.rocket.new/generatedImages/rocket_gen_img_1aa5e2a73-1772252920251.png"
         alt="Serene Alleppey backwaters at golden hour — calm Kerala waterways with coconut palms, traditional wooden boats gliding through still water"
         fill
         priority
-        className="w-full h-full object-cover"
-        sizes="100vw" />
-      
+        className="object-cover"
+        sizes="100vw"
+        quality={80}
+      />
       {/* Strong dark overlay for text legibility */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/35" />
       <div className="absolute inset-0 hero-grain pointer-events-none" />
@@ -30,6 +31,6 @@ export default function PrivateExperiencesHero() {
           </p>
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }

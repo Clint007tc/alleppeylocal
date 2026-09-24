@@ -1,16 +1,18 @@
 import React from 'react';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 
 export default function ExperienceHero() {
   return (
-    <section className="relative w-full h-[55vh] sm:h-[60vh] md:h-[70vh] overflow-hidden rounded-b-5xl">
-      <AppImage
+    <section className="relative w-full overflow-hidden rounded-b-5xl" style={{ height: 'clamp(320px, 60vh, 560px)' }}>
+      <Image
         src="/assets/images/C0F2D402-2993-43CE-B588-E4739D79F53B-1789944383763.png"
         alt="Alleppey morning experience — authentic Kerala backwaters at sunrise with golden light, coconut palms and local life"
         fill
         priority
-        className="w-full h-full object-cover"
-        sizes="100vw" />
+        className="object-cover"
+        sizes="100vw"
+        quality={80}
+      />
       {/* Strong dark overlay for text legibility */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/30" />
       <div className="absolute inset-0 hero-grain pointer-events-none" />
@@ -33,5 +35,6 @@ export default function ExperienceHero() {
           </div>
         </div>
       </div>
-    </section>);
+    </section>
+  );
 }

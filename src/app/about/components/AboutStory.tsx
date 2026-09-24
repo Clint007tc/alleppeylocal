@@ -1,5 +1,5 @@
 import React from 'react';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 
 export default function AboutStory() {
   return (
@@ -25,13 +25,15 @@ export default function AboutStory() {
               </p>
             </div>
             <div className="animate-on-scroll" style={{ transitionDelay: '150ms' }}>
-              <div className="relative overflow-hidden rounded-3xl aspect-[4/3] shadow-xl">
-                <AppImage
+              <div className="relative overflow-hidden rounded-3xl shadow-xl" style={{ aspectRatio: '4/3' }}>
+                <Image
                   src="https://img.rocket.new/generatedImages/rocket_gen_img_49033bdfb-1789943818735.png"
                   alt="Vast Kuttanad paddy fields stretching to the horizon — lush green rice paddies of Kerala, the rice bowl of India, flat landscape with coconut palms"
                   fill
-                  className="w-full h-full object-cover"
-                  sizes="(max-width: 1024px) 100vw, 50vw" />
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  loading="lazy"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent" />
               </div>
             </div>
@@ -58,6 +60,6 @@ export default function AboutStory() {
           </div>
         </div>
       </section>
-    </>);
-
+    </>
+  );
 }

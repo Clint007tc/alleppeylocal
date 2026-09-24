@@ -1,6 +1,6 @@
 'use client';
 import React, { useState } from 'react';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 
 interface FoodItem {
   name: string;
@@ -127,16 +127,18 @@ export default function LocalDiningSection() {
           <button
             key={item.name}
             onClick={() => setSelectedFood(item)}
-            className="group relative overflow-hidden rounded-2xl aspect-square cursor-pointer focus:outline-none focus:ring-2 focus:ring-sand/60 animate-on-scroll"
-            style={{ transitionDelay: `${idx * 60}ms` }}
+            className="group relative overflow-hidden rounded-2xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-sand/60 animate-on-scroll"
+            style={{ transitionDelay: `${idx * 60}ms`, aspectRatio: '1/1' }}
             aria-label={`View details about ${item.name}`}>
             
-              <AppImage
+              <Image
               src={item.image}
               alt={item.alt}
               fill
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" />
+              className="object-cover transition-transform duration-500 group-hover:scale-110"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              loading="lazy"
+            />
             
               {/* Overlay */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
@@ -182,14 +184,15 @@ export default function LocalDiningSection() {
           {/* Modal Panel */}
           <div className="relative bg-[#1a1a1a] w-full sm:max-w-2xl max-h-[92vh] sm:max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl">
             {/* Hero Image */}
-            <div className="relative h-56 sm:h-72 overflow-hidden rounded-t-3xl sm:rounded-t-3xl flex-shrink-0">
-              <AppImage
-              src={selectedFood.image}
-              alt={selectedFood.alt}
-              fill
-              className="w-full h-full object-cover"
-              sizes="(max-width: 640px) 100vw, 672px" />
-            
+            <div className="relative overflow-hidden rounded-t-3xl sm:rounded-t-3xl flex-shrink-0" style={{ height: '14rem' }}>
+              <Image
+                src={selectedFood.image}
+                alt={selectedFood.alt}
+                fill
+                className="object-cover"
+                sizes="(max-width: 640px) 100vw, 672px"
+                loading="lazy"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a1a] via-transparent to-transparent" />
               {/* Close button */}
               <button

@@ -1,46 +1,46 @@
 import React from 'react';
 import Link from 'next/link';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
 
 const experiences = [
-{
-  id: 'morning',
-  number: '01',
-  title: 'ALLEPPEY BEFORE THE WORLD WAKES UP',
-  tagline: 'Morning Experience',
-  time: '5:30 AM – 10:30 AM',
-  capacity: 'Maximum 10 guests',
-  description: 'Start your day as Alleppey wakes up. Watch the sunrise over the backwaters, meet local fishermen, see traditional toddy tapping, ride through the paddy fields of Kuttanad and finish with an authentic private Kerala breakfast.',
-  href: '/morning-experience-detail',
-  image: "https://images.unsplash.com/photo-1664368002915-a19c19a2956b",
-  imageAlt: 'Alleppey backwaters at sunrise — golden light on calm Kerala waterways, coconut palms and traditional wooden fishing boats',
-  highlights: ['Sunrise over backwaters', 'Toddy tapping', 'Local fishermen', 'Kuttanad paddy fields', 'Kerala breakfast'],
-  cta: 'DISCOVER THE MORNING',
-  emoji: '🌅',
-  accentColor: '#A3E635',
-  accentBg: 'rgba(163,230,53,0.1)',
-  accentBorder: 'rgba(163,230,53,0.2)'
-},
-{
-  id: 'evening',
-  number: '02',
-  title: 'ALLEPPEY AFTER HOURS',
-  tagline: 'Evening Experience',
-  time: '3:30 PM – 9:00 PM',
-  capacity: 'Maximum 10 guests',
-  description: 'Leave the usual sightseeing behind and spend an evening experiencing Alleppey through the people, food, beaches and stories that make the town unique. When the day slows down, Alleppey comes alive.',
-  href: '/evening-experience-detail',
-  image: "https://images.unsplash.com/photo-1676817401318-19fe4b2ca8c4",
-  imageAlt: 'Kerala beach at golden sunset — dramatic orange sky over Alleppey coast, silhouettes of coconut palms, fishermen pulling nets on wet sand',
-  highlights: ['Golden hour coast', 'Beach football', 'Village exploration', 'Local history', 'Private dinner'],
-  cta: 'DISCOVER THE EVENING',
-  emoji: '🌴',
-  accentColor: '#EC4899',
-  accentBg: 'rgba(236,72,153,0.1)',
-  accentBorder: 'rgba(236,72,153,0.2)'
-}];
-
+  {
+    id: 'morning',
+    number: '01',
+    title: 'ALLEPPEY BEFORE THE WORLD WAKES UP',
+    tagline: 'Morning Experience',
+    time: '5:30 AM – 10:30 AM',
+    capacity: 'Maximum 10 guests',
+    description: 'Start your day as Alleppey wakes up. Watch the sunrise over the backwaters, meet local fishermen, see traditional toddy tapping, ride through the paddy fields of Kuttanad and finish with an authentic private Kerala breakfast.',
+    href: '/morning-experience-detail',
+    image: "https://images.unsplash.com/photo-1664368002915-a19c19a2956b",
+    imageAlt: 'Alleppey backwaters at sunrise — golden light on calm Kerala waterways, coconut palms and traditional wooden fishing boats',
+    highlights: ['Sunrise over backwaters', 'Toddy tapping', 'Local fishermen', 'Kuttanad paddy fields', 'Kerala breakfast'],
+    cta: 'DISCOVER THE MORNING',
+    emoji: '🌅',
+    accentColor: '#A3E635',
+    accentBg: 'rgba(163,230,53,0.1)',
+    accentBorder: 'rgba(163,230,53,0.2)'
+  },
+  {
+    id: 'evening',
+    number: '02',
+    title: 'ALLEPPEY AFTER HOURS',
+    tagline: 'Evening Experience',
+    time: '3:30 PM – 9:00 PM',
+    capacity: 'Maximum 10 guests',
+    description: 'Leave the usual sightseeing behind and spend an evening experiencing Alleppey through the people, food, beaches and stories that make the town unique. When the day slows down, Alleppey comes alive.',
+    href: '/evening-experience-detail',
+    image: "https://images.unsplash.com/photo-1676817401318-19fe4b2ca8c4",
+    imageAlt: 'Kerala beach at golden sunset — dramatic orange sky over Alleppey coast, silhouettes of coconut palms, fishermen pulling nets on wet sand',
+    highlights: ['Golden hour coast', 'Beach football', 'Village exploration', 'Local history', 'Private dinner'],
+    cta: 'DISCOVER THE EVENING',
+    emoji: '🌴',
+    accentColor: '#EC4899',
+    accentBg: 'rgba(236,72,153,0.1)',
+    accentBorder: 'rgba(236,72,153,0.2)'
+  }
+];
 
 export default function ExperiencesSection() {
   return (
@@ -66,19 +66,21 @@ export default function ExperiencesSection() {
         {/* Experience Cards */}
         <div className="grid sm:grid-cols-2 gap-5 sm:gap-6 md:gap-8">
           {experiences?.map((exp, i) =>
-          <div
-            key={exp?.id}
-            className="group animate-on-scroll card-hover"
-            style={{ transitionDelay: `${i * 120}ms` }}>
+            <div
+              key={exp?.id}
+              className="group animate-on-scroll card-hover"
+              style={{ transitionDelay: `${i * 120}ms` }}>
               <div className="relative overflow-hidden rounded-3xl bg-card border border-border shadow-sm flex flex-col h-full">
                 {/* Image */}
-                <div className="relative overflow-hidden aspect-[16/9]">
-                  <AppImage
-                  src={exp?.image}
-                  alt={exp?.imageAlt}
-                  fill
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  sizes="(max-width: 640px) 100vw, 50vw" />
+                <div className="relative overflow-hidden" style={{ aspectRatio: '16/9' }}>
+                  <Image
+                    src={exp?.image}
+                    alt={exp?.imageAlt}
+                    fill
+                    className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    sizes="(max-width: 640px) 100vw, 50vw"
+                    loading="lazy"
+                  />
                   {/* Gradient */}
                   <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
                   {/* Number badge */}
@@ -105,16 +107,16 @@ export default function ExperiencesSection() {
                   {/* Highlights */}
                   <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-5 sm:mb-7">
                     {exp?.highlights?.map((h) =>
-                  <span key={h} className="text-xs rounded-full px-2.5 sm:px-3 py-1 border" style={{ color: exp?.accentColor, backgroundColor: exp?.accentBg, borderColor: exp?.accentBorder }}>
+                      <span key={h} className="text-xs rounded-full px-2.5 sm:px-3 py-1 border" style={{ color: exp?.accentColor, backgroundColor: exp?.accentBg, borderColor: exp?.accentBorder }}>
                         {h}
                       </span>
-                  )}
+                    )}
                   </div>
 
                   <Link
-                  href={exp?.href}
-                  className="flex items-center justify-between rounded-2xl px-5 sm:px-6 py-3.5 sm:py-4 group/btn transition-all duration-300 text-white"
-                  style={{ background: 'linear-gradient(135deg, #7C3AED, #EC4899)' }}>
+                    href={exp?.href}
+                    className="flex items-center justify-between rounded-2xl px-5 sm:px-6 py-3.5 sm:py-4 group/btn transition-all duration-300 text-white"
+                    style={{ background: 'linear-gradient(135deg, #7C3AED, #EC4899)' }}>
                     <span className="font-semibold text-xs tracking-wide">
                       {exp?.cta}
                     </span>
@@ -128,6 +130,6 @@ export default function ExperiencesSection() {
           )}
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }

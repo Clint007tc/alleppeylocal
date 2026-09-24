@@ -1,19 +1,21 @@
 import React from 'react';
 import Link from 'next/link';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
 
 export default function HeroSection() {
   return (
     <section className="relative w-full min-h-screen overflow-hidden bg-background rounded-bl-7xl md:rounded-bl-8xl">
-      {/* Background Image — Kuttanad backwaters, Kerala */}
-      <AppImage
+      {/* Background Image — optimized, single responsive source */}
+      <Image
         src="/assets/images/kuttanad_hero.png"
-        alt="Kuttanad backwaters Kerala — vast emerald paddy fields below sea level with intricate canals, traditional wooden boats on still water, coconut palm groves and village houses in golden morning light"
+        alt="Kuttanad backwaters Kerala — emerald paddy fields with canals, traditional wooden boats on still water, coconut palms in golden morning light"
         fill
         priority
-        className="absolute inset-0 w-full h-full object-cover opacity-45"
-        sizes="100vw" />
+        className="absolute inset-0 object-cover opacity-45"
+        sizes="100vw"
+        quality={75}
+      />
 
       {/* Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/55 to-background/95" />
@@ -78,7 +80,7 @@ export default function HeroSection() {
               {/* Trust Indicators */}
               <div className="flex flex-wrap gap-3 sm:gap-4">
                 {['Local hosts', 'Small groups only', 'Authentic experiences', 'Safety first']?.map((item) =>
-                <div key={item} className="flex items-center gap-1.5 text-xs text-foreground/60">
+                  <div key={item} className="flex items-center gap-1.5 text-xs text-foreground/60">
                     <Icon name="CheckCircleIcon" size={13} className="text-lime" />
                     {item}
                   </div>
@@ -128,6 +130,6 @@ export default function HeroSection() {
           </div>
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }
