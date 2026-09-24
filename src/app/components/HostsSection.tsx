@@ -22,7 +22,7 @@ const hosts = [
   languages: 'Malayalam, English',
   interests: 'Local heritage, storytelling, coastal culture',
   quote: 'Every road here has a story. Most people just need someone to tell it to them.',
-  story: 'Priya grew up near the beach and knows every corner of Alleppey\'s history. She studied local heritage before joining Hidden Road Tour and brings a storyteller\'s eye to every experience.',
+  story: 'Priya grew up near the beach and knows every corner of Alleppey\'s history. She studied local heritage before joining Hidden Road Tours and brings a storyteller\'s eye to every experience.',
   image: "https://img.rocket.new/generatedImages/rocket_gen_img_1ba51baaa-1763300497322.png",
   imageAlt: 'Young Indian woman with warm smile, natural light outdoor portrait, authentic and approachable',
   accentColor: '#EC4899',

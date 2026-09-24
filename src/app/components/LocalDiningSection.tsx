@@ -255,7 +255,7 @@ export default function LocalDiningSection() {
 
               {/* CTA */}
               <div className="mt-8 pt-6 border-t border-white/10">
-                <p className="text-white/40 text-xs text-center mb-4">This dish is part of your Hidden Road Tour experience</p>
+                <p className="text-white/40 text-xs text-center mb-4">This dish is part of your Hidden Road Tours experience</p>
                 <button
                 onClick={() => setSelectedFood(null)}
                 className="w-full bg-sand text-primary font-semibold text-sm py-3.5 rounded-xl hover:bg-sand/90 transition-colors">

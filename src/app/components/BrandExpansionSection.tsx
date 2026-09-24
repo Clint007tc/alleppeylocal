@@ -22,7 +22,7 @@ export default function BrandExpansionSection() {
               <span className="italic genz-text-gradient">DOESN&apos;T END HERE.</span>
             </h2>
             <p className="text-muted-foreground text-sm max-w-xs leading-relaxed">
-              Alleppey is where we begin. Hidden Road Tour is a destination-independent brand built to travel.
+              Alleppey is where we begin. Hidden Road Tours is a destination-independent brand built to travel.
             </p>
           </div>
         </div>
@@ -63,7 +63,7 @@ export default function BrandExpansionSection() {
 
         <div className="mt-8 text-center animate-on-scroll">
           <p className="text-muted-foreground text-sm">
-            Hidden Road Tour is a brand, not a location. The same philosophy. Different roads.
+            Hidden Road Tours is a brand, not a location. The same philosophy. Different roads.
           </p>
         </div>
       </div>

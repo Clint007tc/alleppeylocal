@@ -10,7 +10,7 @@ import MobileBookingBar from '@/app/components/MobileBookingBar';
 import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
 
 export const metadata = {
-  title: 'Alleppey After Hours — Hidden Road Tour',
+  title: 'Alleppey After Hours — Hidden Road Tours',
   description: 'Golden hour coast, beach football, village exploration, local history and private Kerala dinner. An evening with real Alleppey. Max 10 guests.',
 };
 

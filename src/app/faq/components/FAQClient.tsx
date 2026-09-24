@@ -97,7 +97,7 @@ const faqSections = [
     items: [
       {
         q: 'What is the cancellation policy?',
-        a: 'Free cancellation is available up to 48 hours before the experience. Cancellations made within 48 hours of the experience are non-refundable. If Hidden Road Tour cancels due to weather or safety concerns, a full refund is provided.',
+        a: 'Free cancellation is available up to 48 hours before the experience. Cancellations made within 48 hours of the experience are non-refundable. If Hidden Road Tours cancels due to weather or safety concerns, a full refund is provided.',
       },
       {
         q: 'Can I reschedule?',

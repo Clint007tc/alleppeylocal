@@ -6,7 +6,7 @@ import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
 import MobileBookingBar from '@/app/components/MobileBookingBar';
 
 export const metadata = {
-  title: 'Gallery — Hidden Road Tour',
+  title: 'Gallery — Hidden Road Tours',
   description: 'Real photographs from Alleppey. People, food, water, village life, adventure and our local hosts.',
 };
 

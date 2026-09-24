@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import AppLogo from '@/components/ui/AppLogo';
+import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
 
 const navLinks = [
@@ -45,19 +45,27 @@ export default function Header() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 lg:h-20">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group flex-shrink-0">
-              <AppLogo
-                size={32}
-                className="transition-transform duration-300 group-hover:scale-105 sm:w-9 sm:h-9"
+            <Link href="/" className="flex items-center flex-shrink-0 group" aria-label="Hidden Road Tours — Home">
+              {/* Desktop / Tablet: full logo image */}
+              <Image
+                src="/assets/images/ChatGPT_Image_Sep_25__2026__01_02_14_AM-1790278366080.png"
+                alt="Hidden Road Tours"
+                width={160}
+                height={56}
+                className="hidden sm:block object-contain transition-transform duration-300 group-hover:scale-105"
+                style={{ maxHeight: '52px', width: 'auto' }}
+                priority
               />
-              <div className="flex flex-col leading-none">
-                <span className="font-fraunces text-sm sm:text-base font-semibold text-foreground tracking-tight leading-none">
-                  HIDDEN ROAD
-                </span>
-                <span className="text-[9px] sm:text-[10px] font-medium text-lime uppercase tracking-[0.2em] leading-none mt-0.5">
-                  TOUR
-                </span>
-              </div>
+              {/* Mobile: compact logo (square crop of emblem area) */}
+              <Image
+                src="/assets/images/ChatGPT_Image_Sep_25__2026__01_02_14_AM-1790278366080.png"
+                alt="Hidden Road Tours"
+                width={40}
+                height={40}
+                className="block sm:hidden object-contain transition-transform duration-300 group-hover:scale-105"
+                style={{ maxHeight: '40px', width: 'auto' }}
+                priority
+              />
             </Link>
 
             {/* Desktop Nav */}

@@ -1,25 +1,23 @@
 'use client';
 
 import React, { memo, useMemo } from 'react';
-import AppIcon from './AppIcon';
 import AppImage from './AppImage';
 
 interface AppLogoProps {
-  src?: string; // Image source (optional)
-  iconName?: string; // Icon name when no image
-  size?: number; // Size for icon/image
-  className?: string; // Additional classes
-  onClick?: () => void; // Click handler
+  src?: string;
+  size?: number;
+  className?: string;
+  onClick?: () => void;
+  variant?: 'full' | 'compact';
 }
 
 const AppLogo = memo(function AppLogo({
-  src = '/assets/images/app_logo.png',
-  iconName = 'SparklesIcon',
+  src = '/assets/images/ChatGPT_Image_Sep_25__2026__01_02_14_AM-1790278366080.png',
   size = 64,
   className = '',
   onClick,
+  variant = 'full',
 }: AppLogoProps) {
-  // Memoize className calculation
   const containerClassName = useMemo(() => {
     const classes = ['flex items-center'];
     if (onClick) classes.push('cursor-pointer hover:opacity-80 transition-opacity');
@@ -29,20 +27,15 @@ const AppLogo = memo(function AppLogo({
 
   return (
     <div className={containerClassName} onClick={onClick}>
-      {/* Show image if src provided, otherwise show icon */}
-      {src ? (
-        <AppImage
-          src={src}
-          alt="Logo" 
-          width={size}
-          height={size}
-          className="flex-shrink-0"
-          priority={true}
-          unoptimized={src.endsWith('.svg')}
-        />
-      ) : (
-        <AppIcon name={iconName} size={size} className="flex-shrink-0" />
-      )}
+      <AppImage
+        src={src}
+        alt="Hidden Road Tours"
+        width={size}
+        height={size}
+        className="flex-shrink-0 object-contain"
+        priority={true}
+        unoptimized={src.endsWith('.svg')}
+      />
     </div>
   );
 });

@@ -6,8 +6,8 @@ import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
 import MobileBookingBar from '@/app/components/MobileBookingBar';
 
 export const metadata = {
-  title: 'FAQ — Hidden Road Tour',
-  description: 'Answers to common questions about Hidden Road Tour experiences, booking, safety, food and logistics.',
+  title: 'FAQ — Hidden Road Tours',
+  description: 'Answers to common questions about Hidden Road Tours experiences, booking, safety, food and logistics.',
 };
 
 export default function FAQPage() {
