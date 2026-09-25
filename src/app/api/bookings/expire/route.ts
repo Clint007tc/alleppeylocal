@@ -5,6 +5,22 @@ export const dynamic = 'force-dynamic';
 
 // Secure cron-only endpoint — requires CRON_SECRET header
 // Never callable by anonymous users
+//
+// CRON CONFIGURATION:
+// Set CRON_SECRET=<random-secret> in your .env file.
+// Configure your cron service to POST to:
+//   https://alleppeylo7283.builtwithrocket.new/api/bookings/expire
+// with header:
+//   x-cron-secret: <your-CRON_SECRET-value>
+//
+// Recommended cron schedule: every 2 minutes
+// Example with cron-job.org, EasyCron, or Vercel Cron:
+//   */2 * * * *  POST https://alleppeylo7283.builtwithrocket.new/api/bookings/expire
+//   Header: x-cron-secret: <CRON_SECRET>
+//
+// WITHOUT CRON_SECRET set, external cron services CANNOT call this endpoint
+// (they are blocked by the IP-based internal check fallback).
+// This was the root cause of stale holds not being expired automatically.
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get('x-cron-secret');
   const cronSecret = process.env.CRON_SECRET;
