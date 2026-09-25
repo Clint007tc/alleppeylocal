@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 
@@ -15,14 +15,35 @@ const NAV_ITEMS = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [checking, setChecking] = useState(true);
+  const pathname = usePathname();
+  const isLoginPage = pathname === '/admin/login';
+
+  const [checking, setChecking] = useState(!isLoginPage);
   const [adminEmail, setAdminEmail] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
+    // Never run auth check on the login page — render it immediately
+    if (isLoginPage) {
+      setChecking(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    // Safety timeout: if Supabase never responds, stop blocking after 8 seconds
+    const timeout = setTimeout(() => {
+      if (!cancelled) {
+        router.replace('/admin/login');
+      }
+    }, 8000);
+
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) {
+    supabase.auth.getUser().then(({ data: { user }, error }) => {
+      if (cancelled) return;
+      clearTimeout(timeout);
+
+      if (error || !user) {
         router.replace('/admin/login');
         return;
       }
@@ -33,8 +54,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
       setAdminEmail(user.email || '');
       setChecking(false);
+    }).catch(() => {
+      if (!cancelled) {
+        clearTimeout(timeout);
+        router.replace('/admin/login');
+      }
     });
-  }, [router]);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [isLoginPage, router]);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -42,6 +73,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.replace('/admin/login');
   };
 
+  // Login page: render with no chrome, no auth gate
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
+
+  // Protected pages: show loading while verifying
   if (checking) {
     return (
       <div className="min-h-screen bg-stone-950 flex items-center justify-center">
