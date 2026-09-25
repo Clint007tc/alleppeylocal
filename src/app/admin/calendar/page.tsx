@@ -7,6 +7,8 @@ interface SessionAvail {
   session_slug: string;
   session_name: string;
   effective_capacity: number;
+  confirmed_guests: number;
+  active_hold_guests: number;
   remaining_guests: number;
   availability_status: string;
   bookable: boolean;
@@ -52,15 +54,23 @@ function getWeekDates(offset: number): { start: string; end: string } {
 
 function SessionAvailBadge({ avail }: { avail: SessionAvail | undefined }) {
   if (!avail || avail.error) return <span className="text-stone-600 text-xs">—</span>;
+  const confirmed = avail.confirmed_guests ?? 0;
+  const held = avail.active_hold_guests ?? 0;
   const remaining = avail.remaining_guests;
-  const capacity = avail.effective_capacity;
   const isSoldOut = avail.availability_status === 'sold_out';
   return (
-    <div className="text-xs">
-      <span className={isSoldOut ? 'text-red-400' : 'text-emerald-400'}>
-        {capacity - remaining}/{capacity}
-      </span>
-      <span className="text-stone-600 ml-1">{isSoldOut ? 'Full' : `${remaining} left`}</span>
+    <div className="text-xs space-y-0.5">
+      <div className="flex items-center gap-2">
+        <span className={isSoldOut ? 'text-red-400 font-semibold' : 'text-emerald-400 font-semibold'}>
+          {remaining} avail
+        </span>
+        {held > 0 && (
+          <span className="text-amber-400">{held} held</span>
+        )}
+        {confirmed > 0 && (
+          <span className="text-sky-400">{confirmed} conf</span>
+        )}
+      </div>
     </div>
   );
 }
