@@ -2,10 +2,21 @@
 
 import { useEffect, useState, useCallback } from 'react';
 
+// Canonical session availability shape (matches get_availability() return value)
+interface SessionAvail {
+  session_slug: string;
+  session_name: string;
+  effective_capacity: number;
+  remaining_guests: number;
+  availability_status: string;
+  bookable: boolean;
+  error?: string;
+}
+
+// Canonical day entry shape from get_availability_range()
 interface DayEntry {
   date: string;
-  morning: Record<string, unknown>;
-  evening: Record<string, unknown>;
+  sessions: SessionAvail[];
 }
 
 interface OperatingDate {
@@ -39,10 +50,10 @@ function getWeekDates(offset: number): { start: string; end: string } {
   };
 }
 
-function SessionAvailBadge({ avail }: { avail: Record<string, unknown> }) {
+function SessionAvailBadge({ avail }: { avail: SessionAvail | undefined }) {
   if (!avail || avail.error) return <span className="text-stone-600 text-xs">—</span>;
-  const remaining = avail.remaining_guests as number;
-  const capacity = avail.effective_capacity as number;
+  const remaining = avail.remaining_guests;
+  const capacity = avail.effective_capacity;
   const isSoldOut = avail.availability_status === 'sold_out';
   return (
     <div className="text-xs">
@@ -83,6 +94,7 @@ export default function AdminCalendarPage() {
       const [calData, datesData, sessData] = await Promise.all([
         calRes.json(), datesRes.json(), sessRes.json(),
       ]);
+      // calData.calendar is now always DayEntry[] with sessions[] array (canonical shape)
       setCalendar(calData.calendar || []);
       setOpDates(datesData.dates || []);
       setSessions(sessData.sessions || []);
@@ -149,6 +161,12 @@ export default function AdminCalendarPage() {
   const getDateStatus = (date: string) => opDates.find((d) => d.operating_date === date);
   const getDayEntry = (date: string) => calendar.find((d) => d.date === date);
 
+  // Helper: get a specific session's availability from the canonical sessions[] array
+  const getSessionAvail = (dayEntry: DayEntry | undefined, slug: string): SessionAvail | undefined => {
+    if (!dayEntry) return undefined;
+    return dayEntry.sessions.find((s) => s.session_slug === slug);
+  };
+
   // Generate date range for display
   const displayDates: string[] = [];
   const cur = new Date(start + 'T00:00:00');
@@ -185,12 +203,15 @@ export default function AdminCalendarPage() {
             const dayEntry = getDayEntry(date);
             const isOpen = opDate?.status === 'open';
             const isClosed = opDate?.status === 'closed';
-            const isUnset = !opDate;
             const isPast = date < new Date().toISOString().split('T')[0];
 
             const label = new Date(date + 'T00:00:00').toLocaleDateString('en-IN', {
               weekday: 'short', day: 'numeric', month: 'short',
             });
+
+            // Use canonical sessions[] array to get morning/evening availability
+            const morningAvail = getSessionAvail(dayEntry, 'morning');
+            const eveningAvail = getSessionAvail(dayEntry, 'evening');
 
             return (
               <div key={date} className={`bg-stone-900 border rounded-xl px-4 py-3 ${isClosed ? 'border-red-900/50 opacity-70' : isOpen ? 'border-stone-800' : 'border-stone-800/50'}`}>
@@ -204,11 +225,11 @@ export default function AdminCalendarPage() {
                       <div className="hidden sm:flex items-center gap-4 ml-2">
                         <div>
                           <span className="text-stone-600 text-xs mr-1">AM</span>
-                          <SessionAvailBadge avail={dayEntry.morning as Record<string, unknown>} />
+                          <SessionAvailBadge avail={morningAvail} />
                         </div>
                         <div>
                           <span className="text-stone-600 text-xs mr-1">PM</span>
-                          <SessionAvailBadge avail={dayEntry.evening as Record<string, unknown>} />
+                          <SessionAvailBadge avail={eveningAvail} />
                         </div>
                       </div>
                     )}
@@ -247,58 +268,59 @@ export default function AdminCalendarPage() {
               Override — {overrideModal.session?.name}
             </h3>
             <p className="text-stone-500 text-xs mb-4">{overrideModal.date}</p>
-
             <div className="space-y-3">
-              <div>
-                <label className="text-stone-400 text-xs block mb-1">Default: {overrideModal.session?.currency} {overrideModal.session?.price} → Override Price</label>
-                <input
-                  type="number"
-                  value={overrideForm.priceOverride}
-                  onChange={(e) => setOverrideForm((f) => ({ ...f, priceOverride: e.target.value }))}
-                  placeholder={`${overrideModal.session?.price}`}
-                  className="w-full bg-stone-800 border border-stone-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-600"
-                />
-              </div>
-              <div>
-                <label className="text-stone-400 text-xs block mb-1">Default: {overrideModal.session?.capacity} → Override Capacity</label>
-                <input
-                  type="number"
-                  value={overrideForm.capacityOverride}
-                  onChange={(e) => setOverrideForm((f) => ({ ...f, capacityOverride: e.target.value }))}
-                  placeholder={`${overrideModal.session?.capacity}`}
-                  className="w-full bg-stone-800 border border-stone-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-600"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-stone-400 text-xs block mb-1">Price Override ($)</label>
+                  <input
+                    type="number"
+                    value={overrideForm.priceOverride}
+                    onChange={(e) => setOverrideForm((f) => ({ ...f, priceOverride: e.target.value }))}
+                    placeholder="Leave blank to keep default"
+                    className="w-full bg-stone-800 border border-stone-700 rounded px-2 py-1.5 text-white text-xs focus:outline-none focus:border-stone-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-stone-400 text-xs block mb-1">Capacity Override</label>
+                  <input
+                    type="number"
+                    value={overrideForm.capacityOverride}
+                    onChange={(e) => setOverrideForm((f) => ({ ...f, capacityOverride: e.target.value }))}
+                    placeholder="Leave blank to keep default"
+                    className="w-full bg-stone-800 border border-stone-700 rounded px-2 py-1.5 text-white text-xs focus:outline-none focus:border-stone-500"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-stone-400 text-xs block mb-1">Start Time (default: {overrideModal.session?.start_time})</label>
+                  <label className="text-stone-400 text-xs block mb-1">Start Time Override</label>
                   <input
                     type="time"
                     value={overrideForm.startTime}
                     onChange={(e) => setOverrideForm((f) => ({ ...f, startTime: e.target.value }))}
-                    className="w-full bg-stone-800 border border-stone-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-600"
+                    className="w-full bg-stone-800 border border-stone-700 rounded px-2 py-1.5 text-white text-xs focus:outline-none focus:border-stone-500"
                   />
                 </div>
                 <div>
-                  <label className="text-stone-400 text-xs block mb-1">End Time (default: {overrideModal.session?.end_time})</label>
+                  <label className="text-stone-400 text-xs block mb-1">End Time Override</label>
                   <input
                     type="time"
                     value={overrideForm.endTime}
                     onChange={(e) => setOverrideForm((f) => ({ ...f, endTime: e.target.value }))}
-                    className="w-full bg-stone-800 border border-stone-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-600"
+                    className="w-full bg-stone-800 border border-stone-700 rounded px-2 py-1.5 text-white text-xs focus:outline-none focus:border-stone-500"
                   />
                 </div>
               </div>
               <div>
-                <label className="text-stone-400 text-xs block mb-1">Status Override</label>
+                <label className="text-stone-400 text-xs block mb-1">Session Status Override</label>
                 <select
                   value={overrideForm.status}
                   onChange={(e) => setOverrideForm((f) => ({ ...f, status: e.target.value }))}
-                  className="w-full bg-stone-800 border border-stone-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-600"
+                  className="w-full bg-stone-800 border border-stone-700 rounded px-2 py-1.5 text-white text-xs focus:outline-none focus:border-stone-500"
                 >
-                  <option value="">No override (use date status)</option>
-                  <option value="open">Open</option>
-                  <option value="closed">Closed</option>
+                  <option value="">No status override</option>
+                  <option value="open">Open (force open)</option>
+                  <option value="closed">Closed (close this session only)</option>
                 </select>
               </div>
               <div>
@@ -307,29 +329,25 @@ export default function AdminCalendarPage() {
                   type="text"
                   value={overrideForm.notes}
                   onChange={(e) => setOverrideForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder="e.g. Holiday pricing"
-                  className="w-full bg-stone-800 border border-stone-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-600"
+                  placeholder="Optional internal note"
+                  className="w-full bg-stone-800 border border-stone-700 rounded px-2 py-1.5 text-white text-xs focus:outline-none focus:border-stone-500"
                 />
               </div>
             </div>
-
             {overrideMsg && (
-              <div className={`mt-3 text-xs px-3 py-2 rounded ${overrideMsg.includes('saved') ? 'bg-emerald-950 text-emerald-400' : 'bg-red-950 text-red-400'}`}>
-                {overrideMsg}
-              </div>
+              <p className={`text-xs mt-3 ${overrideMsg.includes('saved') ? 'text-emerald-400' : 'text-red-400'}`}>{overrideMsg}</p>
             )}
-
-            <div className="flex gap-3 mt-5">
+            <div className="flex gap-2 mt-4">
               <button
                 onClick={saveOverride}
                 disabled={overrideSaving}
-                className="flex-1 bg-amber-700 hover:bg-amber-600 text-white text-sm py-2 rounded-md disabled:opacity-50"
+                className="flex-1 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-medium py-2 rounded transition-colors"
               >
                 {overrideSaving ? 'Saving…' : 'Save Override'}
               </button>
               <button
                 onClick={() => setOverrideModal(null)}
-                className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2 rounded-md"
+                className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium py-2 rounded transition-colors"
               >
                 Cancel
               </button>

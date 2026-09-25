@@ -24,6 +24,8 @@ export async function fetchAvailability(
 
 /**
  * Fetch availability for a date range.
+ * Returns canonical shape: Array<{ date: string; sessions: AvailabilityResult[] }>
+ * Only open operating dates are included.
  */
 export async function fetchAvailabilityRange(
   startDate: string,
@@ -35,7 +37,7 @@ export async function fetchAvailabilityRange(
       { cache: 'no-store' }
     );
     const data = await res.json();
-    if (data.error) return null;
+    if (!Array.isArray(data)) return null;
     return data;
   } catch (err) {
     console.error('[bookingService] fetchAvailabilityRange error:', err);

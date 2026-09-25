@@ -69,31 +69,18 @@ export default function BookingWidget({ session, sessionType }: BookingWidgetPro
           setCalendarDates([]);
           return;
         }
-        // Handle both response shapes:
-        // Shape A (migration 2): { date, sessions: AvailabilityResult[] }
-        // Shape B (migration 3): { date, morning: AvailabilityResult, evening: AvailabilityResult }
+        // Canonical shape: [{ date: string, sessions: AvailabilityResult[] }]
+        // Only open dates are returned; filter to sessions bookable for this sessionType
         const bookable = data
-          .filter((day: Record<string, unknown>) => {
-            const dateStr = day.date as string;
-            if (!dateStr) return false;
-
-            // Shape B: { morning, evening } — used by the current DB (migration 3 overwrites migration 2)
-            if (day.morning !== undefined || day.evening !== undefined) {
-              const sessionData = day[sessionType] as Record<string, unknown> | undefined;
-              return sessionData && sessionData.bookable === true;
-            }
-
-            // Shape A: { sessions: [...] }
-            const sessions = day.sessions as Array<Record<string, unknown>> | undefined;
-            if (Array.isArray(sessions)) {
-              return sessions.some(
-                (s) => s.session_slug === sessionType && s.bookable === true
-              );
-            }
-
-            return false;
+          .filter((day: { date?: string; sessions?: Array<{ session_slug?: string; bookable?: boolean }> }) => {
+            if (!day.date) return false;
+            const sessions = day.sessions;
+            if (!Array.isArray(sessions)) return false;
+            return sessions.some(
+              (s) => s.session_slug === sessionType && s.bookable === true
+            );
           })
-          .map((day: Record<string, unknown>) => day.date as string);
+          .map((day: { date: string }) => day.date);
         setCalendarDates(bookable);
       })
       .catch((err) => {
