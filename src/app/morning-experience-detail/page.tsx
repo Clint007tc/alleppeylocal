@@ -8,6 +8,10 @@ import ExperienceInclusions from '@/app/morning-experience-detail/components/Exp
 import ExperiencePracticalInfo from '@/app/morning-experience-detail/components/ExperiencePracticalInfo';
 import MobileBookingBar from '@/app/components/MobileBookingBar';
 import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
+import { getSessionBySlug } from '@/lib/sessions/sessionService';
+
+// Revalidate every 60 seconds so admin changes reflect without redeployment
+export const revalidate = 60;
 
 export const metadata = {
   title: 'Alleppey Before The World Wakes Up — Hidden Road Tours',
@@ -17,13 +21,15 @@ export const metadata = {
   },
 };
 
-export default function MorningExperiencePage() {
+export default async function MorningExperiencePage() {
+  const session = await getSessionBySlug('morning');
+
   return (
     <>
       <Header />
       <ScrollAnimationInit />
       <main className="pb-20 lg:pb-0">
-        <ExperienceHero />
+        <ExperienceHero session={session} />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="grid lg:grid-cols-3 gap-10 items-start">
             <div className="lg:col-span-2 space-y-12">
@@ -33,7 +39,7 @@ export default function MorningExperiencePage() {
             </div>
             <div className="lg:col-span-1">
               <div className="sticky top-24">
-                <ExperienceBookingWidget />
+                <ExperienceBookingWidget session={session} />
               </div>
             </div>
           </div>

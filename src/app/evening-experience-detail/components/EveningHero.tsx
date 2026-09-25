@@ -1,7 +1,19 @@
 import React from 'react';
 import Image from 'next/image';
+import type { SessionConfig } from '@/lib/sessions/types';
+import { formatTime } from '@/lib/sessions/formatters';
 
-export default function EveningHero() {
+interface EveningHeroProps {
+  session: SessionConfig | null;
+}
+
+export default function EveningHero({ session }: EveningHeroProps) {
+  const timeRange = session
+    ? `${formatTime(session.startTime)} – ${formatTime(session.endTime)}`
+    : null;
+
+  const capacityLabel = session ? `Max ${session.capacity} guests` : 'Max 10 guests';
+
   return (
     <section className="relative w-full overflow-hidden rounded-b-5xl" style={{ height: 'clamp(320px, 60vh, 560px)' }}>
       <Image
@@ -29,9 +41,21 @@ export default function EveningHero() {
             When the day slows down, Alleppey comes alive.
           </p>
           <div className="flex flex-wrap gap-2 sm:gap-4 mt-4 sm:mt-5">
-            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">⏱ 5.5 hours (3:30 PM – 9:00 PM)</span>
-            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">👥 Max 10 guests</span>
-            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">🛵 Company fleet</span>
+            {timeRange ? (
+              <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+                ⏱ {timeRange}
+              </span>
+            ) : (
+              <span className="text-xs text-white/60 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+                ⏱ Time unavailable
+              </span>
+            )}
+            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+              👥 {capacityLabel}
+            </span>
+            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+              🛵 Company fleet
+            </span>
           </div>
         </div>
       </div>

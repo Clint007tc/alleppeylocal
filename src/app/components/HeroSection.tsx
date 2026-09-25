@@ -2,8 +2,33 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
+import type { SessionConfig } from '@/lib/sessions/types';
+import { formatTime, formatPrice } from '@/lib/sessions/formatters';
 
-export default function HeroSection() {
+interface HeroSectionProps {
+  morningSession: SessionConfig | null;
+  eveningSession: SessionConfig | null;
+}
+
+export default function HeroSection({ morningSession, eveningSession }: HeroSectionProps) {
+  const morningTimeRange =
+    morningSession
+      ? `${formatTime(morningSession.startTime)} – ${formatTime(morningSession.endTime)}`
+      : null;
+
+  const eveningTimeRange =
+    eveningSession
+      ? `${formatTime(eveningSession.startTime)} – ${formatTime(eveningSession.endTime)}`
+      : null;
+
+  const morningPrice = morningSession
+    ? formatPrice(morningSession.price, morningSession.currency)
+    : null;
+
+  const eveningPrice = eveningSession
+    ? formatPrice(eveningSession.price, eveningSession.currency)
+    : null;
+
   return (
     <section className="relative w-full min-h-screen overflow-hidden bg-background rounded-bl-7xl md:rounded-bl-8xl">
       {/* Background Image — optimized, single responsive source */}
@@ -92,32 +117,54 @@ export default function HeroSection() {
             <div className="hidden lg:block">
               <div className="bg-card/90 backdrop-blur-md border border-border rounded-3xl p-6 xl:p-7 max-w-xs ml-auto shadow-2xl" style={{ boxShadow: '0 20px 60px rgba(124,58,237,0.25)' }}>
                 <p className="text-xs uppercase tracking-widest text-lime mb-4 font-semibold">Experiences</p>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between border-b border-border pb-4">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-lg">🌅</span>
-                        <span className="text-foreground font-semibold text-sm">Morning</span>
+
+                {morningSession === null && eveningSession === null ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    Session information currently unavailable.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {morningSession && morningSession.active && (
+                      <div className="flex items-center justify-between border-b border-border pb-4">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-lg">🌅</span>
+                            <span className="text-foreground font-semibold text-sm">Morning</span>
+                          </div>
+                          {morningTimeRange && (
+                            <p className="text-foreground/40 text-xs">{morningTimeRange}</p>
+                          )}
+                          {morningPrice && (
+                            <p className="text-foreground/60 text-xs mt-0.5">{morningPrice} / guest</p>
+                          )}
+                        </div>
+                        <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
+                          Up to {morningSession.capacity} guests
+                        </span>
                       </div>
-                      <p className="text-foreground/40 text-xs">5:30 AM – 10:30 AM</p>
-                    </div>
-                    <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
-                      Up to 10 guests
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-lg">🌴</span>
-                        <span className="text-foreground font-semibold text-sm">Evening</span>
+                    )}
+                    {eveningSession && eveningSession.active && (
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-lg">🌴</span>
+                            <span className="text-foreground font-semibold text-sm">Evening</span>
+                          </div>
+                          {eveningTimeRange && (
+                            <p className="text-foreground/40 text-xs">{eveningTimeRange}</p>
+                          )}
+                          {eveningPrice && (
+                            <p className="text-foreground/60 text-xs mt-0.5">{eveningPrice} / guest</p>
+                          )}
+                        </div>
+                        <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
+                          Up to {eveningSession.capacity} guests
+                        </span>
                       </div>
-                      <p className="text-foreground/40 text-xs">3:30 PM – 9:00 PM</p>
-                    </div>
-                    <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
-                      Up to 10 guests
-                    </span>
+                    )}
                   </div>
-                </div>
+                )}
+
                 <Link
                   href="/morning-experience-detail"
                   className="mt-6 w-full text-white font-semibold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition-all hover:scale-105"
