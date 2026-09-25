@@ -23,7 +23,7 @@ export default function ExperienceHero({ session }: ExperienceHeroProps) {
         priority
         className="object-cover"
         sizes="100vw"
-        quality={80}
+        quality={85}
       />
       {/* Strong dark overlay for text legibility */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/30" />
