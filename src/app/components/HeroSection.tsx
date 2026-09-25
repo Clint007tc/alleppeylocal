@@ -91,7 +91,7 @@ export default function HeroSection() {
             {/* Floating Info Card */}
             <div className="hidden lg:block">
               <div className="bg-card/90 backdrop-blur-md border border-border rounded-3xl p-6 xl:p-7 max-w-xs ml-auto shadow-2xl" style={{ boxShadow: '0 20px 60px rgba(124,58,237,0.25)' }}>
-                <p className="text-xs uppercase tracking-widest text-lime mb-4 font-semibold">Today&apos;s Availability</p>
+                <p className="text-xs uppercase tracking-widest text-lime mb-4 font-semibold">Experiences</p>
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-border pb-4">
                     <div>
@@ -101,8 +101,8 @@ export default function HeroSection() {
                       </div>
                       <p className="text-foreground/40 text-xs">5:30 AM – 10:30 AM</p>
                     </div>
-                    <span className="text-lime text-xs font-semibold bg-lime/10 px-2.5 py-1 rounded-full border border-lime/20">
-                      4 spots left
+                    <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
+                      Up to 10 guests
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -113,8 +113,8 @@ export default function HeroSection() {
                       </div>
                       <p className="text-foreground/40 text-xs">3:30 PM – 9:00 PM</p>
                     </div>
-                    <span className="text-pink text-xs font-semibold bg-pink/10 px-2.5 py-1 rounded-full border border-pink/20">
-                      3 spots left
+                    <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
+                      Up to 10 guests
                     </span>
                   </div>
                 </div>

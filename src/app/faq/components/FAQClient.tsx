@@ -8,8 +8,8 @@ const faqSections = [
     category: 'The Experience',
     items: [
       {
-        q: 'Why only 10 guests per day?',
-        a: "Because we believe you can't experience local life from inside a crowd. Ten guests per day is a deliberate decision — not a capacity limitation. Smaller groups mean more conversation, more flexibility, more interaction with local people and a genuinely personal experience.",
+        q: 'Why only 10 guests per experience?',
+        a: "Because we believe you can't experience local life from inside a crowd. Up to 10 guests per experience — morning and evening separately — is a deliberate decision, not a capacity limitation. Smaller groups mean more conversation, more flexibility, more interaction with local people and a genuinely personal experience. Together, never more than 20 guests per day.",
       },
       {
         q: 'Are the experiences suitable for solo travelers?',

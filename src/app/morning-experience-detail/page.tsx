@@ -11,7 +11,10 @@ import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
 
 export const metadata = {
   title: 'Alleppey Before The World Wakes Up — Hidden Road Tours',
-  description: 'Start your day as Alleppey wakes up. Sunrise, toddy tapping, local fishermen, Kuttanad paddy fields and authentic Kerala breakfast. Max 5 guests.',
+  description: 'Start your day as Alleppey wakes up. Sunrise, toddy tapping, local fishermen, Kuttanad paddy fields and authentic Kerala breakfast. Up to 10 guests per experience.',
+  alternates: {
+    canonical: 'https://www.hiddenroadtours.com/morning-experience-detail',
+  },
 };
 
 export default function MorningExperiencePage() {

@@ -8,6 +8,9 @@ import MobileBookingBar from '@/app/components/MobileBookingBar';
 export const metadata = {
   title: 'FAQ — Hidden Road Tours',
   description: 'Answers to common questions about Hidden Road Tours experiences, booking, safety, food and logistics.',
+  alternates: {
+    canonical: 'https://www.hiddenroadtours.com/faq',
+  },
 };
 
 export default function FAQPage() {

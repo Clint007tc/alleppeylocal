@@ -12,6 +12,9 @@ import MobileBookingBar from '@/app/components/MobileBookingBar';
 export const metadata = {
   title: 'Our Story — Hidden Road Tours',
   description: 'The story behind Hidden Road Tours. A boutique experience company built around local people, authentic food, village life and an obsessive focus on quality.',
+  alternates: {
+    canonical: 'https://www.hiddenroadtours.com/about',
+  },
 };
 
 export default function AboutPage() {

@@ -8,6 +8,9 @@ import MobileBookingBar from '@/app/components/MobileBookingBar';
 export const metadata = {
   title: 'Gallery — Hidden Road Tours',
   description: 'Real photographs from Alleppey. People, food, water, village life, adventure and our local hosts.',
+  alternates: {
+    canonical: 'https://www.hiddenroadtours.com/gallery',
+  },
 };
 
 export default function GalleryPage() {
