@@ -41,7 +41,7 @@ const fromStorage = () => {
 };
 
 const setCookie = (name: string, value: string, options?: Record<string, unknown>) => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
   let s = `${name}=${encodeURIComponent(value)}; Path=${(options?.path as string) || '/'}; SameSite=None; Secure`;
   if (options?.maxAge) s += `; Max-Age=${options.maxAge}`;
   if (options?.domain) s += `; Domain=${options.domain}`;
@@ -50,7 +50,7 @@ const setCookie = (name: string, value: string, options?: Record<string, unknown
 };
 
 const deleteCookie = (name: string) => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
   document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=None; Secure`;
 };
 
@@ -60,9 +60,12 @@ export function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        getAll: () => (canUseCookies() ? fromCookies() : fromStorage()),
+        getAll: () => {
+          if (typeof window === 'undefined' || typeof document === 'undefined') return [];
+          return canUseCookies() ? fromCookies() : fromStorage();
+        },
         setAll(cookiesToSet) {
-          if (typeof window === 'undefined') return;
+          if (typeof window === 'undefined' || typeof document === 'undefined') return;
           if (canUseCookies()) {
             cookiesToSet.forEach(({ name, value, options }) =>
               value ? setCookie(name, value, options as Record<string, unknown>) : deleteCookie(name)
