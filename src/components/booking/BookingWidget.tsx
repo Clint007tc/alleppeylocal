@@ -41,6 +41,7 @@ export default function BookingWidget({ session, sessionType }: BookingWidgetPro
   const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(HOLD_DURATION_SECONDS);
   const [calendarDates, setCalendarDates] = useState<string[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarError, setCalendarError] = useState(false);
 
   const maxGuests = availability?.remaining_guests ?? session?.capacity ?? 10;
   const priceLabel = session ? formatSessionPrice(session.price, session.currency) : null;
@@ -52,24 +53,54 @@ export default function BookingWidget({ session, sessionType }: BookingWidgetPro
   useEffect(() => {
     if (step !== 'date') return;
     setCalendarLoading(true);
+    setCalendarError(false);
     const today = getTodayString();
     const endDate = addDays(today, 60);
     fetch(`/api/availability?start_date=${today}&end_date=${endDate}`, { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          // Filter dates that have at least one bookable session for this session type
-          const bookable = data
-            .filter((day: { date: string; sessions: AvailabilityResult[] }) =>
-              day.sessions?.some(
-                (s: AvailabilityResult) => s.session_slug === sessionType && s.bookable
-              )
-            )
-            .map((day: { date: string }) => day.date);
-          setCalendarDates(bookable);
-        }
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
       })
-      .catch(() => setCalendarDates([]))
+      .then((data) => {
+        if (!Array.isArray(data)) {
+          // API returned an error object
+          console.error('[BookingWidget] availability range error:', data);
+          setCalendarError(true);
+          setCalendarDates([]);
+          return;
+        }
+        // Handle both response shapes:
+        // Shape A (migration 2): { date, sessions: AvailabilityResult[] }
+        // Shape B (migration 3): { date, morning: AvailabilityResult, evening: AvailabilityResult }
+        const bookable = data
+          .filter((day: Record<string, unknown>) => {
+            const dateStr = day.date as string;
+            if (!dateStr) return false;
+
+            // Shape B: { morning, evening } — used by the current DB (migration 3 overwrites migration 2)
+            if (day.morning !== undefined || day.evening !== undefined) {
+              const sessionData = day[sessionType] as Record<string, unknown> | undefined;
+              return sessionData && sessionData.bookable === true;
+            }
+
+            // Shape A: { sessions: [...] }
+            const sessions = day.sessions as Array<Record<string, unknown>> | undefined;
+            if (Array.isArray(sessions)) {
+              return sessions.some(
+                (s) => s.session_slug === sessionType && s.bookable === true
+              );
+            }
+
+            return false;
+          })
+          .map((day: Record<string, unknown>) => day.date as string);
+        setCalendarDates(bookable);
+      })
+      .catch((err) => {
+        console.error('[BookingWidget] failed to load calendar dates:', err);
+        setCalendarError(true);
+        setCalendarDates([]);
+      })
       .finally(() => setCalendarLoading(false));
   }, [step, sessionType]);
 
@@ -611,6 +642,39 @@ export default function BookingWidget({ session, sessionType }: BookingWidgetPro
         {calendarLoading ? (
           <div className="rounded-2xl border border-border bg-background/50 p-4 text-center">
             <p className="text-sm text-muted-foreground animate-pulse">Loading available dates…</p>
+          </div>
+        ) : calendarError ? (
+          <div className="rounded-2xl border border-border bg-background/50 p-4 text-center">
+            <p className="text-sm text-muted-foreground">Availability is temporarily unavailable. Please try again.</p>
+            <button
+              onClick={() => {
+                setCalendarError(false);
+                setCalendarLoading(true);
+                const today = getTodayString();
+                const endDate = addDays(today, 60);
+                fetch(`/api/availability?start_date=${today}&end_date=${endDate}`, { cache: 'no-store' })
+                  .then((r) => r.json())
+                  .then((data) => {
+                    if (!Array.isArray(data)) { setCalendarError(true); return; }
+                    const bookable = data
+                      .filter((day: Record<string, unknown>) => {
+                        if (day.morning !== undefined || day.evening !== undefined) {
+                          const s = day[sessionType] as Record<string, unknown> | undefined;
+                          return s && s.bookable === true;
+                        }
+                        const sessions = day.sessions as Array<Record<string, unknown>> | undefined;
+                        return Array.isArray(sessions) && sessions.some((s) => s.session_slug === sessionType && s.bookable === true);
+                      })
+                      .map((day: Record<string, unknown>) => day.date as string);
+                    setCalendarDates(bookable);
+                  })
+                  .catch(() => setCalendarError(true))
+                  .finally(() => setCalendarLoading(false));
+              }}
+              className="mt-2 text-xs text-primary underline hover:no-underline"
+            >
+              Retry
+            </button>
           </div>
         ) : calendarDates.length === 0 ? (
           <div className="rounded-2xl border border-border bg-background/50 p-4 text-center">
