@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { FaWhatsapp } from 'react-icons/fa';
 
 export default function MobileBookingBar() {
   const [show, setShow] = useState(false);
@@ -28,7 +29,7 @@ export default function MobileBookingBar() {
         rel="noopener noreferrer"
         className="border border-border text-foreground font-medium text-sm px-4 sm:px-5 py-3.5 rounded-xl flex items-center gap-1.5 hover:bg-foreground/5 transition-colors"
       >
-        <span>💬</span>
+        <FaWhatsapp size={18} className="text-lime" aria-hidden="true" />
         <span className="hidden xs:inline sm:inline">WhatsApp</span>
       </a>
     </div>

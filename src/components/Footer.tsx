@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
+import { FaWhatsapp } from 'react-icons/fa';
 
 const footerLinks = {
   experiences: [
@@ -61,8 +62,8 @@ export default function Footer() {
               <a href="#" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="Instagram">
                 <Icon name="InstagramIcon" size={17} />
               </a>
-              <a href="https://wa.me/919774412301" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="WhatsApp">
-                <Icon name="MessageCircleIcon" size={17} />
+              <a href="https://wa.me/919774412301" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="Contact Hidden Road Tours on WhatsApp">
+                <FaWhatsapp size={17} aria-hidden="true" />
               </a>
               <a href="mailto:hello@hiddenroadtours.com" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="Email">
                 <Icon name="MailIcon" size={17} />

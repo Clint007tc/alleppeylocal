@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { FaWhatsapp } from 'react-icons/fa';
 
 export default function AboutContact() {
   return (
@@ -29,7 +30,7 @@ export default function AboutContact() {
             className="text-white font-semibold py-3.5 sm:py-4 rounded-2xl flex items-center justify-center gap-2 transition-all hover:scale-105 shadow-lg"
             style={{ background: 'linear-gradient(135deg, #7C3AED, #EC4899)' }}
           >
-            <span>💬</span> Chat with a Local
+            <FaWhatsapp size={18} aria-hidden="true" /> Chat with a Local
           </a>
           <a
             href="mailto:hello@hiddenroadtour.com"

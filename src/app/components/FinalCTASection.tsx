@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { FaWhatsapp } from 'react-icons/fa';
 
 export default function FinalCTASection() {
   return (
@@ -46,7 +47,7 @@ export default function FinalCTASection() {
             target="_blank"
             rel="noopener noreferrer"
             className="border border-foreground/25 text-foreground font-medium px-7 sm:px-8 py-3.5 sm:py-4 rounded-full text-sm transition-all duration-300 hover:bg-foreground/8 hover:border-foreground/40 flex items-center justify-center gap-2">
-            <span>💬</span>
+            <FaWhatsapp size={18} className="text-lime" aria-hidden="true" />
             Chat on WhatsApp
           </a>
         </div>

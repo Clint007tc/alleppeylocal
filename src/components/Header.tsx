@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
+import { FaWhatsapp } from 'react-icons/fa';
 
 const navLinks = [
   { label: 'Experiences', href: '/#experiences' },
@@ -90,7 +91,7 @@ export default function Header() {
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-sm font-medium text-foreground/50 hover:text-foreground transition-colors"
               >
-                <Icon name="MessageCircleIcon" size={15} className="text-lime" />
+                <FaWhatsapp size={18} className="text-lime" aria-hidden="true" />
                 WhatsApp
               </a>
               <Link
@@ -153,7 +154,7 @@ export default function Header() {
                 rel="noopener noreferrer"
                 className="w-full border border-border text-foreground font-medium text-base py-4 rounded-2xl text-center flex items-center justify-center gap-2 hover:bg-foreground/5 transition-colors"
               >
-                <Icon name="MessageCircleIcon" size={18} className="text-lime" />
+                <FaWhatsapp size={20} className="text-lime" aria-hidden="true" />
                 WhatsApp Us
               </a>
             </div>
