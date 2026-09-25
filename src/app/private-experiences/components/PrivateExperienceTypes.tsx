@@ -14,8 +14,9 @@ const featuredExperiences = [
       'Sunrise or sunset timing',
       'Floating breakfast or dinner',
     ],
-    image: "https://img.rocket.new/generatedImages/rocket_gen_img_140702800-1772448482099.png",
-    alt: 'Couple sitting together on a wooden boat at sunset over calm Kerala backwaters, romantic golden light',
+    image: "/assets/images/kerala_couple_backwaters_sunrise.png",
+    alt: 'Couple sitting together on a small traditional wooden Kerala boat gliding through calm backwater channels at sunrise, soft golden mist, lush green palms',
+    objectPosition: 'center center',
     cta: 'Plan This Experience',
   },
   {
@@ -28,8 +29,9 @@ const featuredExperiences = [
       'Local musicians available',
       'Curated Kerala feast',
     ],
-    image: "https://img.rocket.new/generatedImages/rocket_gen_img_140702800-1772448482099.png",
-    alt: 'Festively decorated traditional Kerala boat with flowers and candles on the backwaters at dusk',
+    image: "/assets/images/kerala_celebration_decorated_boat.png",
+    alt: 'Traditional Kerala boat beautifully decorated with marigold flowers and banana leaves on the backwaters at golden hour evening light',
+    objectPosition: 'center 40%',
     cta: 'Plan This Experience',
   },
 ];
@@ -63,6 +65,7 @@ export default function PrivateExperienceTypes() {
                 alt={exp?.alt}
                 fill
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-103"
+                style={{ objectPosition: exp?.objectPosition }}
                 sizes="(max-width: 768px) 100vw, 50vw"
               />
               {/* Strong dark gradient for text readability */}
