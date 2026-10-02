@@ -6,6 +6,7 @@ const canUseCookies = (() => {
   let cache: boolean | null = null;
   return () => {
     if (typeof window === 'undefined') return false;
+    if (typeof document === 'undefined') return false;
     if (cache !== null) return cache;
     const k = '__sb_test__';
     document.cookie = `${k}=1; Path=/; SameSite=None; Secure`;
@@ -16,7 +17,7 @@ const canUseCookies = (() => {
 })();
 
 const fromCookies = () =>
-  typeof window === 'undefined'
+  typeof window === 'undefined' || typeof document === 'undefined'
     ? []
     : document.cookie
         .split(';')
