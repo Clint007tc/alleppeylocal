@@ -8,6 +8,8 @@ interface OrderItem {
   productName: string;
   productPrice: number;
   subtotal: number;
+  variantId?: string;
+  variantSnapshot?: Record<string, unknown> | null;
 }
 
 interface OrderPayload {
@@ -21,6 +23,7 @@ interface OrderPayload {
   deliveryNotes?: string;
   items: OrderItem[];
   totalAmount: number;
+  subtotal?: number;
   currency: string;
 }
 
@@ -34,19 +37,20 @@ function generateOrderRef(): string {
 export async function POST(request: NextRequest) {
   try {
     const body: OrderPayload = await request.json();
-
-    const { customerName, customerEmail, customerPhone, deliveryAddress, deliveryCity, deliveryState, deliveryPincode, deliveryNotes, items, totalAmount, currency } = body;
+    const {
+      customerName, customerEmail, customerPhone,
+      deliveryAddress, deliveryCity, deliveryState, deliveryPincode, deliveryNotes,
+      items, totalAmount, subtotal, currency,
+    } = body;
 
     if (!customerName || !customerEmail || !customerPhone || !deliveryAddress || !deliveryCity || !deliveryState || !deliveryPincode) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
-
     if (!items?.length) {
       return NextResponse.json({ error: 'No items in order' }, { status: 400 });
     }
 
     const supabase = await createClient();
-
     const orderReference = generateOrderRef();
 
     const { data: order, error: orderError } = await supabase
@@ -62,9 +66,13 @@ export async function POST(request: NextRequest) {
         delivery_pincode: deliveryPincode,
         delivery_notes: deliveryNotes ?? null,
         total_amount: totalAmount,
+        subtotal: subtotal ?? totalAmount,
+        shipping_charge: 0,
         currency: currency ?? 'INR',
         payment_method: 'cod',
+        payment_status: 'pending_cod',
         status: 'pending',
+        pod_status: 'placed',
       })
       .select('id, order_reference')
       .single();
@@ -81,16 +89,27 @@ export async function POST(request: NextRequest) {
       product_price: item.productPrice,
       quantity: item.quantity,
       subtotal: item.subtotal,
+      line_total: item.subtotal,
+      variant_id: item.variantId ?? null,
+      variant_snapshot: item.variantSnapshot ?? {},
     }));
 
-    const { error: itemsError } = await supabase
-      .from('shop_order_items')
-      .insert(orderItems);
+    const { error: itemsError } = await supabase.from('shop_order_items').insert(orderItems);
 
     if (itemsError) {
       await supabase.from('shop_orders').delete().eq('id', order.id);
       return NextResponse.json({ error: itemsError.message }, { status: 500 });
     }
+
+    // Create initial order event
+    await supabase.from('shop_order_events').insert({
+      order_id: order.id,
+      event_type: 'order_placed',
+      from_status: null,
+      to_status: 'placed',
+      notes: 'Order placed by customer (COD)',
+      created_by: 'customer',
+    });
 
     return NextResponse.json({ orderReference: order.order_reference, orderId: order.id }, { status: 201 });
   } catch (err: unknown) {

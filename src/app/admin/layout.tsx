@@ -10,8 +10,8 @@ const NAV_ITEMS = [
   { href: '/admin/sessions', label: 'Sessions', icon: '⚙' },
   { href: '/admin/calendar', label: 'Calendar', icon: '◻' },
   { href: '/admin/bookings', label: 'Bookings', icon: '≡' },
-  { href: '/admin/shop', label: 'Local Market', icon: '🏺' },
-  { href: '/admin/shop/orders', label: 'Shop Orders', icon: '📦' },
+  { href: '/admin/shop', label: 'Heritage Catalog', icon: '🏺' },
+  { href: '/admin/shop/orders', label: 'POD Orders', icon: '📦' },
   { href: '/admin/audit-log', label: 'Audit Log', icon: '◎' },
 ];
 
