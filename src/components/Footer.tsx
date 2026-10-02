@@ -15,7 +15,7 @@ const footerLinks = {
     { label: 'Our Hosts', href: '/about#hosts' },
     { label: 'Gallery', href: '/gallery' },
     { label: 'Our Story', href: '/about' },
-    { label: 'Journal', href: '/faq' },
+    { label: 'Local Market', href: '/shop' },
   ],
   info: [
     { label: 'FAQ', href: '/faq' },

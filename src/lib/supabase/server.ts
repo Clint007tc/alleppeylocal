@@ -29,3 +29,11 @@ export async function createClient() {
     }
   );
 }
+
+function createServerSupabaseClient(...args: any[]): any {
+  // eslint-disable-next-line no-console
+  console.warn('Placeholder: createServerSupabaseClient is not implemented yet.', args);
+  return null;
+}
+
+export { createServerSupabaseClient };

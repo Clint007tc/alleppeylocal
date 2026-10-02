@@ -9,6 +9,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 const navLinks = [
   { label: 'Experiences', href: '/#experiences' },
   { label: 'Our Hosts', href: '/#hosts' },
+  { label: 'Local Market', href: '/shop' },
   { label: 'Our Story', href: '/about' },
   { label: 'Gallery', href: '/gallery' },
   { label: 'Private', href: '/private-experiences' },
