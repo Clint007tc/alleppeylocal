@@ -19,15 +19,20 @@ interface Shop {
 interface Product {
   id: string;
   shop_id: string;
+  catalog_id?: string;
   name: string;
+  slug?: string;
   price: number;
   selling_price?: number;
+  compare_at_price?: number | null;
   currency: string;
   product_type?: string;
   product_status?: string;
   active: boolean;
   featured: boolean;
   mockup_url?: string;
+  variant_count?: number;
+  display_order?: number;
 }
 
 interface Catalog {
@@ -50,9 +55,23 @@ interface ShopWithProducts extends Shop {
   catalogs?: Catalog[];
 }
 
-const productTypeLabel: Record<string, string> = {
-  t_shirt: 'T-Shirt', tote_bag: 'Tote Bag', poster: 'Poster', mug: 'Mug', cap: 'Cap', other: 'Other',
-};
+const PRODUCT_TYPES = [
+  { value: 't_shirt', label: 'T-Shirt' },
+  { value: 'oversized_t_shirt', label: 'Oversized T-Shirt' },
+  { value: 'hoodie', label: 'Hoodie' },
+  { value: 'tote_bag', label: 'Tote Bag' },
+  { value: 'poster', label: 'Poster' },
+  { value: 'mug', label: 'Mug' },
+  { value: 'cap', label: 'Cap' },
+  { value: 'bottle', label: 'Bottle' },
+  { value: 'keychain', label: 'Keychain' },
+  { value: 'sticker', label: 'Sticker' },
+  { value: 'postcard', label: 'Postcard' },
+  { value: 'merchandise_box', label: 'Merchandise Box' },
+  { value: 'other', label: 'Other' },
+];
+
+const productTypeLabel: Record<string, string> = Object.fromEntries(PRODUCT_TYPES.map((t) => [t.value, t.label]));
 
 const statusColors: Record<string, string> = {
   active: 'text-emerald-400 border-emerald-800 bg-emerald-950/30',
@@ -67,10 +86,11 @@ export default function AdminShopsPage() {
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [showCreateShop, setShowCreateShop] = useState(false);
-  const [showCreateProduct, setShowCreateProduct] = useState<string | null>(null); // shopId
-  const [showVariants, setShowVariants] = useState<string | null>(null); // productId
-  const [showQR, setShowQR] = useState<string | null>(null); // shopId
-  const [showCreateCatalog, setShowCreateCatalog] = useState<string | null>(null); // shopId
+  const [showCreateProduct, setShowCreateProduct] = useState<{ shopId: string; catalogId?: string } | null>(null);
+  const [editProduct, setEditProduct] = useState<Product | null>(null);
+  const [showVariants, setShowVariants] = useState<string | null>(null);
+  const [showQR, setShowQR] = useState<string | null>(null);
+  const [showCreateCatalog, setShowCreateCatalog] = useState<string | null>(null);
   const [editCatalog, setEditCatalog] = useState<Catalog | null>(null);
 
   const load = useCallback(async () => {
@@ -156,6 +176,21 @@ export default function AdminShopsPage() {
     flash(`Product ${status === 'active' ? 'published' : status}`);
   };
 
+  const duplicateProduct = async (product: Product) => {
+    setSaving(true);
+    const res = await fetch('/api/admin/shop/products', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: product.id, action: 'duplicate' }),
+    });
+    const data = await res.json();
+    if (!res.ok) { flash(`Error: ${data.error}`); setSaving(false); return; }
+    const shop = shops.find((s) => s.id === product.shop_id);
+    if (shop) await loadProducts(shop.id);
+    setSaving(false);
+    flash('Product duplicated!');
+  };
+
   return (
     <div className="max-w-5xl">
       <div className="flex items-center justify-between mb-6">
@@ -189,11 +224,7 @@ export default function AdminShopsPage() {
         <div className="text-center py-16 bg-stone-900 border border-stone-800 rounded-xl">
           <div className="text-4xl mb-3 opacity-30">🏺</div>
           <p className="text-stone-500 text-sm">No collections yet.</p>
-          <p className="text-stone-600 text-xs mt-1">Create your first heritage shop/story to get started.</p>
-          <button
-            onClick={() => setShowCreateShop(true)}
-            className="mt-4 bg-amber-700 hover:bg-amber-600 text-white text-sm px-5 py-2 rounded-lg transition-colors"
-          >
+          <button onClick={() => setShowCreateShop(true)} className="mt-4 bg-amber-700 hover:bg-amber-600 text-white text-sm px-5 py-2 rounded-lg transition-colors">
             Create First Shop
           </button>
         </div>
@@ -228,9 +259,6 @@ export default function AdminShopsPage() {
                   <button onClick={() => toggleCatalogsExpand(shop)} className="text-xs text-amber-500 hover:text-amber-300 transition-colors px-2 py-1 rounded border border-amber-800 hover:border-amber-600">
                     {shop.catalogsExpanded ? 'Catalogs ▲' : 'Catalogs ▼'}
                   </button>
-                  <button onClick={() => setShowCreateProduct(shop.id)} className="text-xs text-amber-400 hover:text-amber-300 transition-colors px-2 py-1 rounded border border-amber-800 hover:border-amber-600">
-                    + Product
-                  </button>
                   <a href={`/shop/${shop.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs text-stone-500 hover:text-white transition-colors px-2 py-1 rounded border border-stone-700">
                     View →
                   </a>
@@ -254,53 +282,42 @@ export default function AdminShopsPage() {
                   onEditCatalog={(catalog) => setEditCatalog(catalog)}
                   onRefresh={() => loadCatalogs(shop.id)}
                   onFlash={flash}
+                  onAddProductToCatalog={(catalogId) => setShowCreateProduct({ shopId: shop.id, catalogId })}
+                  onEditProduct={(product) => setEditProduct(product)}
+                  onSetProductStatus={setProductStatus}
+                  onDuplicateProduct={duplicateProduct}
+                  onShowVariants={(productId) => setShowVariants(showVariants === productId ? null : productId)}
+                  showVariantsFor={showVariants}
+                  saving={saving}
                 />
               )}
 
-              {/* Products */}
+              {/* Products Panel (shop-level, no catalog filter) */}
               {shop.expanded && (
                 <div className="border-t border-stone-800 px-5 py-4">
-                  <h3 className="text-stone-400 text-xs uppercase tracking-widest mb-3">Products</h3>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-stone-400 text-xs uppercase tracking-widest">All Products — {shop.name}</h3>
+                    <button
+                      onClick={() => setShowCreateProduct({ shopId: shop.id })}
+                      className="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg transition-colors"
+                    >
+                      + Add Product
+                    </button>
+                  </div>
                   {!shop.products?.length ? (
-                    <p className="text-stone-600 text-xs">No products yet. Click &quot;+ Product&quot; to add one.</p>
+                    <p className="text-stone-600 text-xs">No products yet. Click &quot;+ Add Product&quot; to create one.</p>
                   ) : (
-                    <div className="space-y-2">
-                      {shop.products.map((product) => (
-                        <div key={product.id} className="flex items-center gap-3 bg-stone-950 border border-stone-800 rounded-lg px-4 py-2.5">
-                          <div className="flex-1 min-w-0">
-                            <span className="text-white text-xs font-medium">{product.name}</span>
-                            <span className="text-stone-500 text-xs ml-2">₹{Number(product.selling_price ?? product.price).toLocaleString('en-IN')}</span>
-                            <span className="text-stone-600 text-xs ml-2">{productTypeLabel[product.product_type ?? 'other'] ?? 'Other'}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
-                            <span className={`text-xs px-2 py-0.5 rounded border ${statusColors[product.product_status ?? 'draft'] ?? statusColors.draft}`}>
-                              {product.product_status ?? 'draft'}
-                            </span>
-                            {product.product_status !== 'active' && (
-                              <button onClick={() => setProductStatus(product, 'active')} disabled={saving} className="text-xs text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded hover:bg-emerald-950/30 transition-colors">
-                                Publish
-                              </button>
-                            )}
-                            {product.product_status === 'active' && (
-                              <button onClick={() => setProductStatus(product, 'inactive')} disabled={saving} className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-red-400 transition-colors">
-                                Unpublish
-                              </button>
-                            )}
-                            <button onClick={() => setShowVariants(showVariants === product.id ? null : product.id)} className="text-xs text-stone-500 border border-stone-700 px-2 py-0.5 rounded hover:text-white transition-colors">
-                              Variants
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                      {/* Variants panel */}
-                      {showVariants && shop.products.find((p) => p.id === showVariants) && (
-                        <VariantsPanel
-                          productId={showVariants}
-                          productName={shop.products.find((p) => p.id === showVariants)?.name ?? ''}
-                          onClose={() => setShowVariants(null)}
-                        />
-                      )}
-                    </div>
+                    <ProductsTable
+                      products={shop.products}
+                      shopSlug={shop.slug}
+                      onEdit={(product) => setEditProduct(product)}
+                      onSetStatus={setProductStatus}
+                      onDuplicate={duplicateProduct}
+                      onShowVariants={(productId) => setShowVariants(showVariants === productId ? null : productId)}
+                      showVariantsFor={showVariants}
+                      saving={saving}
+                      onRefresh={() => loadProducts(shop.id)}
+                    />
                   )}
                 </div>
               )}
@@ -320,13 +337,33 @@ export default function AdminShopsPage() {
       {/* Create Product Modal */}
       {showCreateProduct && (
         <CreateProductModal
-          shopId={showCreateProduct}
+          shopId={showCreateProduct.shopId}
+          catalogId={showCreateProduct.catalogId}
           onClose={() => setShowCreateProduct(null)}
           onCreated={() => {
-            const shopId = showCreateProduct;
+            const { shopId } = showCreateProduct;
             setShowCreateProduct(null);
             loadProducts(shopId);
+            // Also refresh catalogs if open
+            const shop = shops.find((s) => s.id === shopId);
+            if (shop?.catalogsExpanded) loadCatalogs(shopId);
             flash('Product created!');
+          }}
+        />
+      )}
+
+      {/* Edit Product Modal */}
+      {editProduct && (
+        <EditProductModal
+          product={editProduct}
+          onClose={() => setEditProduct(null)}
+          onSaved={() => {
+            const shopId = editProduct.shop_id;
+            setEditProduct(null);
+            loadProducts(shopId);
+            const shop = shops.find((s) => s.id === shopId);
+            if (shop?.catalogsExpanded) loadCatalogs(shopId);
+            flash('Product updated!');
           }}
         />
       )}
@@ -361,7 +398,169 @@ export default function AdminShopsPage() {
   );
 }
 
-// ---- Catalogs Panel ----
+// ---- Products Table (reusable) ----
+function ProductsTable({
+  products,
+  shopSlug,
+  onEdit,
+  onSetStatus,
+  onDuplicate,
+  onShowVariants,
+  showVariantsFor,
+  saving,
+  onRefresh,
+}: {
+  products: Product[];
+  shopSlug: string;
+  onEdit: (product: Product) => void;
+  onSetStatus: (product: Product, status: string) => void;
+  onDuplicate: (product: Product) => void;
+  onShowVariants: (productId: string) => void;
+  showVariantsFor: string | null;
+  saving: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-stone-500 border-b border-stone-800">
+            <th className="text-left pb-2 font-normal">Product</th>
+            <th className="text-left pb-2 font-normal">Type</th>
+            <th className="text-right pb-2 font-normal pr-3">Price</th>
+            <th className="text-right pb-2 font-normal pr-3">Variants</th>
+            <th className="text-left pb-2 font-normal">Status</th>
+            <th className="text-left pb-2 font-normal">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-stone-800/50">
+          {products.map((product) => (
+            <>
+              <tr key={product.id} className="group">
+                <td className="py-2.5 pr-3">
+                  <div>
+                    <span className="text-white font-medium">{product.name}</span>
+                    {product.featured && <span className="ml-1.5 text-amber-400">★</span>}
+                  </div>
+                  {product.slug && (
+                    <span className="text-stone-600 font-mono text-xs">{product.slug}</span>
+                  )}
+                </td>
+                <td className="py-2.5 pr-3 text-stone-400">
+                  {productTypeLabel[product.product_type ?? 'other'] ?? 'Other'}
+                </td>
+                <td className="py-2.5 pr-3 text-right">
+                  <InlinePriceEditor
+                    product={product}
+                    onSaved={onRefresh}
+                  />
+                </td>
+                <td className="py-2.5 pr-3 text-right text-stone-400">
+                  {product.variant_count ?? 0}
+                </td>
+                <td className="py-2.5 pr-3">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded border text-xs ${statusColors[product.product_status ?? 'draft'] ?? statusColors.draft}`}>
+                    {product.product_status ?? 'draft'}
+                  </span>
+                </td>
+                <td className="py-2.5">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <button onClick={() => onEdit(product)} className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-white transition-colors">
+                      Edit
+                    </button>
+                    <button onClick={() => onShowVariants(product.id)} className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-white transition-colors">
+                      Variants
+                    </button>
+                    <button onClick={() => onDuplicate(product)} disabled={saving} className="text-xs text-stone-500 border border-stone-700 px-2 py-0.5 rounded hover:text-amber-400 transition-colors">
+                      Dup
+                    </button>
+                    {product.product_status !== 'active' ? (
+                      <button onClick={() => onSetStatus(product, 'active')} disabled={saving} className="text-xs text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded hover:bg-emerald-950/30 transition-colors">
+                        Publish
+                      </button>
+                    ) : (
+                      <button onClick={() => onSetStatus(product, 'inactive')} disabled={saving} className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-red-400 transition-colors">
+                        Unpublish
+                      </button>
+                    )}
+                    {product.slug && (
+                      <a href={`/shop/${shopSlug}/product/${product.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs text-stone-500 border border-stone-700 px-2 py-0.5 rounded hover:text-white transition-colors">
+                        Preview
+                      </a>
+                    )}
+                  </div>
+                </td>
+              </tr>
+              {showVariantsFor === product.id && (
+                <tr key={`variants-${product.id}`}>
+                  <td colSpan={6} className="pb-3">
+                    <VariantsPanel
+                      productId={product.id}
+                      productName={product.name}
+                      basePrice={product.selling_price ?? product.price}
+                      onClose={() => onShowVariants(product.id)}
+                    />
+                  </td>
+                </tr>
+              )}
+            </>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---- Inline Price Editor ----
+function InlinePriceEditor({ product, onSaved }: { product: Product; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(String(product.selling_price ?? product.price));
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    const num = Number(value);
+    if (isNaN(num) || num < 0) return;
+    setSaving(true);
+    await fetch('/api/admin/shop/products', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: product.id, price: num, selling_price: num, base_price: num }),
+    });
+    setSaving(false);
+    setEditing(false);
+    onSaved();
+  };
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-1 justify-end">
+        <span className="text-stone-500">₹</span>
+        <input
+          type="number"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+          className="w-20 bg-stone-800 border border-amber-700 text-white text-xs rounded px-2 py-1 focus:outline-none"
+          autoFocus
+        />
+        <button onClick={save} disabled={saving} className="text-emerald-400 text-xs hover:text-emerald-300">✓</button>
+        <button onClick={() => setEditing(false)} className="text-stone-500 text-xs hover:text-white">✕</button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => { setValue(String(product.selling_price ?? product.price)); setEditing(true); }}
+      className="text-stone-300 hover:text-amber-400 transition-colors group/price"
+    >
+      ₹{Number(product.selling_price ?? product.price).toLocaleString('en-IN')}
+      <span className="ml-1 text-stone-600 group-hover/price:text-amber-600">✎</span>
+    </button>
+  );
+}
+
+// ---- Catalogs Panel (with product list per catalog) ----
 function CatalogsPanel({
   shop,
   catalogs,
@@ -369,6 +568,13 @@ function CatalogsPanel({
   onEditCatalog,
   onRefresh,
   onFlash,
+  onAddProductToCatalog,
+  onEditProduct,
+  onSetProductStatus,
+  onDuplicateProduct,
+  onShowVariants,
+  showVariantsFor,
+  saving,
 }: {
   shop: ShopWithProducts;
   catalogs: Catalog[];
@@ -376,8 +582,17 @@ function CatalogsPanel({
   onEditCatalog: (catalog: Catalog) => void;
   onRefresh: () => void;
   onFlash: (msg: string) => void;
+  onAddProductToCatalog: (catalogId: string) => void;
+  onEditProduct: (product: Product) => void;
+  onSetProductStatus: (product: Product, status: string) => void;
+  onDuplicateProduct: (product: Product) => void;
+  onShowVariants: (productId: string) => void;
+  showVariantsFor: string | null;
+  saving: boolean;
 }) {
   const [toggling, setToggling] = useState<string | null>(null);
+  const [expandedCatalog, setExpandedCatalog] = useState<string | null>(null);
+  const [catalogProducts, setCatalogProducts] = useState<Record<string, Product[]>>({});
 
   const toggleActive = async (catalog: Catalog) => {
     setToggling(catalog.id);
@@ -389,6 +604,26 @@ function CatalogsPanel({
     onRefresh();
     setToggling(null);
     onFlash(catalog.active ? 'Catalog deactivated' : 'Catalog activated');
+  };
+
+  const loadCatalogProducts = async (catalogId: string) => {
+    const res = await fetch(`/api/admin/shop/products?shopId=${shop.id}&catalogId=${catalogId}`);
+    const data = await res.json();
+    setCatalogProducts((prev) => ({ ...prev, [catalogId]: data?.products ?? [] }));
+  };
+
+  const toggleCatalogExpand = async (catalogId: string) => {
+    if (expandedCatalog === catalogId) {
+      setExpandedCatalog(null);
+    } else {
+      setExpandedCatalog(catalogId);
+      await loadCatalogProducts(catalogId);
+    }
+  };
+
+  const refreshCatalogProducts = async (catalogId: string) => {
+    await loadCatalogProducts(catalogId);
+    onRefresh();
   };
 
   return (
@@ -406,60 +641,86 @@ function CatalogsPanel({
       {catalogs.length === 0 ? (
         <p className="text-stone-600 text-xs">No catalogs yet. Add one to organise products into collections.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-stone-500 border-b border-stone-800">
-                <th className="text-left pb-2 font-normal">Catalog</th>
-                <th className="text-right pb-2 font-normal pr-4">Products</th>
-                <th className="text-left pb-2 font-normal">Status</th>
-                <th className="text-right pb-2 font-normal pr-4">Order</th>
-                <th className="text-left pb-2 font-normal">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-800/50">
-              {catalogs.map((catalog) => (
-                <tr key={catalog.id} className="group">
-                  <td className="py-2.5 pr-4">
-                    <div>
-                      <span className="text-white font-medium">{catalog.name}</span>
-                      <span className="text-stone-600 ml-2 font-mono">{catalog.slug}</span>
-                    </div>
-                    {catalog.description && (
-                      <p className="text-stone-600 text-xs mt-0.5 truncate max-w-xs">{catalog.description}</p>
-                    )}
-                  </td>
-                  <td className="py-2.5 text-right pr-4 text-stone-400">{catalog.product_count}</td>
-                  <td className="py-2.5 pr-4">
+        <div className="space-y-2">
+          {catalogs.map((catalog) => (
+            <div key={catalog.id} className="border border-stone-800 rounded-xl overflow-hidden">
+              {/* Catalog row */}
+              <div className="flex items-center gap-3 px-4 py-3 bg-stone-900/50">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-white text-xs font-medium">{catalog.name}</span>
+                    <span className="text-stone-600 font-mono text-xs">{catalog.slug}</span>
                     <span className={`inline-flex items-center px-2 py-0.5 rounded border text-xs ${catalog.active ? 'text-emerald-400 border-emerald-800 bg-emerald-950/30' : 'text-amber-400 border-amber-800 bg-amber-950/30'}`}>
                       {catalog.active ? 'Active' : 'Draft'}
                     </span>
-                  </td>
-                  <td className="py-2.5 text-right pr-4 text-stone-500">{catalog.display_order}</td>
-                  <td className="py-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => onEditCatalog(catalog)}
-                        className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-white hover:border-stone-500 transition-colors"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => toggleActive(catalog)}
-                        disabled={toggling === catalog.id}
-                        className={`text-xs px-2 py-0.5 rounded border transition-colors disabled:opacity-50 ${
-                          catalog.active
-                            ? 'text-stone-400 border-stone-700 hover:text-amber-400 hover:border-amber-800' :'text-emerald-400 border-emerald-800 hover:bg-emerald-950/30'
-                        }`}
-                      >
-                        {toggling === catalog.id ? '…' : catalog.active ? 'Deactivate' : 'Activate'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                  {catalog.description && (
+                    <p className="text-stone-600 text-xs mt-0.5 truncate max-w-sm">{catalog.description}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <span className="text-stone-500 text-xs">{catalog.product_count} products</span>
+                  <button
+                    onClick={() => onAddProductToCatalog(catalog.id)}
+                    className="text-xs text-amber-400 border border-amber-800 px-2 py-0.5 rounded hover:bg-amber-950/30 transition-colors"
+                  >
+                    + Product
+                  </button>
+                  <button
+                    onClick={() => toggleCatalogExpand(catalog.id)}
+                    className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-white transition-colors"
+                  >
+                    {expandedCatalog === catalog.id ? 'Hide ▲' : 'Products ▼'}
+                  </button>
+                  <button
+                    onClick={() => onEditCatalog(catalog)}
+                    className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-white transition-colors"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => toggleActive(catalog)}
+                    disabled={toggling === catalog.id}
+                    className={`text-xs px-2 py-0.5 rounded border transition-colors disabled:opacity-50 ${
+                      catalog.active
+                        ? 'text-stone-400 border-stone-700 hover:text-amber-400 hover:border-amber-800' :'text-emerald-400 border-emerald-800 hover:bg-emerald-950/30'
+                    }`}
+                  >
+                    {toggling === catalog.id ? '…' : catalog.active ? 'Deactivate' : 'Activate'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Catalog products */}
+              {expandedCatalog === catalog.id && (
+                <div className="border-t border-stone-800 px-4 py-3 bg-stone-950/30">
+                  {!catalogProducts[catalog.id] ? (
+                    <p className="text-stone-600 text-xs">Loading…</p>
+                  ) : catalogProducts[catalog.id].length === 0 ? (
+                    <p className="text-stone-600 text-xs">No products in this catalog yet.</p>
+                  ) : (
+                    <ProductsTable
+                      products={catalogProducts[catalog.id]}
+                      shopSlug={shop.slug}
+                      onEdit={onEditProduct}
+                      onSetStatus={(product, status) => {
+                        onSetProductStatus(product, status);
+                        setTimeout(() => refreshCatalogProducts(catalog.id), 500);
+                      }}
+                      onDuplicate={(product) => {
+                        onDuplicateProduct(product);
+                        setTimeout(() => refreshCatalogProducts(catalog.id), 500);
+                      }}
+                      onShowVariants={onShowVariants}
+                      showVariantsFor={showVariantsFor}
+                      saving={saving}
+                      onRefresh={() => refreshCatalogProducts(catalog.id)}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -591,11 +852,14 @@ function QRPanel({ shopId, shopSlug, shopName, onClose }: { shopId: string; shop
 }
 
 // ---- Variants Panel ----
-function VariantsPanel({ productId, productName, onClose }: { productId: string; productName: string; onClose: () => void }) {
-  const [variants, setVariants] = useState<Array<{ id: string; variant_name: string; size?: string; color?: string; sku?: string; price_override?: number; active: boolean }>>([]);
+function VariantsPanel({ productId, productName, basePrice, onClose }: { productId: string; productName: string; basePrice: number; onClose: () => void }) {
+  const [variants, setVariants] = useState<Array<{ id: string; variant_name: string; size?: string; color?: string; sku?: string; price_override?: number | null; active: boolean }>>([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ variant_name: '', size: '', color: '', sku: '', price_override: '' });
   const [saving, setSaving] = useState(false);
+  const [editingPrice, setEditingPrice] = useState<string | null>(null);
+  const [editPriceVal, setEditPriceVal] = useState('');
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/shop/variants?productId=${productId}`);
@@ -609,7 +873,8 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
   const addVariant = async () => {
     if (!form.variant_name) return;
     setSaving(true);
-    await fetch('/api/admin/shop/variants', {
+    setError('');
+    const res = await fetch('/api/admin/shop/variants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -621,6 +886,8 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
         price_override: form.price_override ? Number(form.price_override) : null,
       }),
     });
+    const data = await res.json();
+    if (!res.ok) { setError(data.error ?? 'Failed to add variant'); setSaving(false); return; }
     setForm({ variant_name: '', size: '', color: '', sku: '', price_override: '' });
     await load();
     setSaving(false);
@@ -631,14 +898,37 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
     await load();
   };
 
+  const toggleVariantActive = async (v: { id: string; active: boolean }) => {
+    await fetch('/api/admin/shop/variants', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: v.id, active: !v.active }),
+    });
+    await load();
+  };
+
+  const saveVariantPrice = async (id: string) => {
+    const num = Number(editPriceVal);
+    if (isNaN(num) || num < 0) return;
+    await fetch('/api/admin/shop/variants', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, price_override: num === 0 ? null : num }),
+    });
+    setEditingPrice(null);
+    await load();
+  };
+
   const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
   return (
-    <div className="bg-stone-900 border border-stone-700 rounded-xl px-4 py-4 mt-2">
+    <div className="bg-stone-900 border border-stone-700 rounded-xl px-4 py-4 mt-1">
       <div className="flex items-center justify-between mb-3">
         <h4 className="text-stone-300 text-xs font-semibold">Variants — {productName}</h4>
         <button onClick={onClose} className="text-stone-600 hover:text-stone-400 text-xs">Close ✕</button>
       </div>
+
+      {error && <div className="bg-red-950/50 border border-red-800 rounded px-3 py-1.5 text-red-400 text-xs mb-2">{error}</div>}
 
       {loading ? (
         <p className="text-stone-600 text-xs">Loading…</p>
@@ -647,17 +937,69 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
           {variants.length === 0 ? (
             <p className="text-stone-600 text-xs mb-3">No variants yet. Add sizes/colors below.</p>
           ) : (
-            <div className="space-y-1.5 mb-3">
-              {variants.map((v) => (
-                <div key={v.id} className="flex items-center gap-2 bg-stone-950 border border-stone-800 rounded-lg px-3 py-2">
-                  <span className="text-white text-xs font-medium">{v.variant_name}</span>
-                  {v.size && <span className="text-stone-500 text-xs">Size: {v.size}</span>}
-                  {v.color && <span className="text-stone-500 text-xs">Color: {v.color}</span>}
-                  {v.price_override && <span className="text-stone-400 text-xs">₹{v.price_override}</span>}
-                  {v.sku && <span className="text-stone-600 text-xs">SKU: {v.sku}</span>}
-                  <button onClick={() => deleteVariant(v.id)} className="ml-auto text-stone-600 hover:text-red-400 text-xs transition-colors">✕</button>
-                </div>
-              ))}
+            <div className="overflow-x-auto mb-3">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-stone-500 border-b border-stone-800">
+                    <th className="text-left pb-1.5 font-normal">Variant</th>
+                    <th className="text-left pb-1.5 font-normal">Size</th>
+                    <th className="text-left pb-1.5 font-normal">Color</th>
+                    <th className="text-right pb-1.5 font-normal pr-3">Price</th>
+                    <th className="text-left pb-1.5 font-normal">SKU</th>
+                    <th className="text-left pb-1.5 font-normal">Active</th>
+                    <th className="text-left pb-1.5 font-normal"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-800/50">
+                  {variants.map((v) => (
+                    <tr key={v.id}>
+                      <td className="py-2 pr-3 text-white font-medium">{v.variant_name}</td>
+                      <td className="py-2 pr-3 text-stone-400">{v.size ?? '—'}</td>
+                      <td className="py-2 pr-3 text-stone-400">{v.color ?? '—'}</td>
+                      <td className="py-2 pr-3 text-right">
+                        {editingPrice === v.id ? (
+                          <div className="flex items-center gap-1 justify-end">
+                            <span className="text-stone-500">₹</span>
+                            <input
+                              type="number"
+                              value={editPriceVal}
+                              onChange={(e) => setEditPriceVal(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') saveVariantPrice(v.id); if (e.key === 'Escape') setEditingPrice(null); }}
+                              className="w-16 bg-stone-800 border border-amber-700 text-white text-xs rounded px-1.5 py-0.5 focus:outline-none"
+                              autoFocus
+                            />
+                            <button onClick={() => saveVariantPrice(v.id)} className="text-emerald-400 text-xs">✓</button>
+                            <button onClick={() => setEditingPrice(null)} className="text-stone-500 text-xs">✕</button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => { setEditingPrice(v.id); setEditPriceVal(String(v.price_override ?? '')); }}
+                            className="text-stone-300 hover:text-amber-400 transition-colors"
+                          >
+                            {v.price_override != null
+                              ? `₹${Number(v.price_override).toLocaleString('en-IN')}`
+                              : <span className="text-stone-600">₹{Number(basePrice).toLocaleString('en-IN')} (base)</span>
+                            }
+                            <span className="ml-1 text-stone-600 hover:text-amber-600">✎</span>
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 text-stone-500 font-mono">{v.sku ?? '—'}</td>
+                      <td className="py-2 pr-3">
+                        <button
+                          onClick={() => toggleVariantActive(v)}
+                          className={`text-xs px-2 py-0.5 rounded border transition-colors ${v.active ? 'text-emerald-400 border-emerald-800' : 'text-stone-500 border-stone-700'}`}
+                        >
+                          {v.active ? '✓' : '○'}
+                        </button>
+                      </td>
+                      <td className="py-2">
+                        <button onClick={() => deleteVariant(v.id)} className="text-stone-600 hover:text-red-400 text-xs transition-colors">✕</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
 
@@ -666,7 +1008,7 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-2">
               <input
                 value={form.variant_name} onChange={(e) => setForm((p) => ({ ...p, variant_name: e.target.value }))}
-                placeholder="Name (e.g. M / Black) *"
+                placeholder="Name (e.g. Black / M) *"
                 className="bg-stone-800 border border-stone-700 text-stone-200 text-xs rounded px-2.5 py-1.5 focus:outline-none focus:border-stone-500 col-span-2 sm:col-span-1"
               />
               <select
@@ -678,19 +1020,19 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
               </select>
               <input
                 value={form.color} onChange={(e) => setForm((p) => ({ ...p, color: e.target.value }))}
-                placeholder="Color (optional)"
+                placeholder="Color (e.g. Black)"
                 className="bg-stone-800 border border-stone-700 text-stone-200 text-xs rounded px-2.5 py-1.5 focus:outline-none focus:border-stone-500"
               />
               <input
                 value={form.price_override} onChange={(e) => setForm((p) => ({ ...p, price_override: e.target.value }))}
-                placeholder="Price override (₹)"
+                placeholder="Price override ₹ (optional)"
                 type="number"
                 className="bg-stone-800 border border-stone-700 text-stone-200 text-xs rounded px-2.5 py-1.5 focus:outline-none focus:border-stone-500"
               />
               <input
                 value={form.sku} onChange={(e) => setForm((p) => ({ ...p, sku: e.target.value }))}
-                placeholder="SKU (optional)"
-                className="bg-stone-800 border border-stone-700 text-stone-200 text-xs rounded px-2.5 py-1.5 focus:outline-none focus:border-stone-500"
+                placeholder="SKU (auto-generated if blank)"
+                className="bg-stone-800 border border-stone-700 text-stone-200 text-xs rounded px-2.5 py-1.5 focus:outline-none focus:border-stone-500 font-mono"
               />
             </div>
             <button
@@ -698,7 +1040,7 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
               disabled={saving || !form.variant_name}
               className="bg-amber-700 hover:bg-amber-600 text-white text-xs px-4 py-1.5 rounded-lg transition-colors disabled:opacity-60"
             >
-              {saving ? 'Adding…' : 'Add Variant'}
+              {saving ? 'Adding…' : '+ Add Variant'}
             </button>
           </div>
         </>
@@ -755,67 +1097,39 @@ function CreateCatalogModal({ shopId, onClose, onCreated }: { shopId: string; on
           <h2 className="text-white font-semibold text-base">Add Catalog</h2>
           <button onClick={onClose} className="text-stone-500 hover:text-white text-lg">✕</button>
         </div>
-
         {error && <div className="bg-red-950/50 border border-red-800 rounded-lg px-3 py-2 text-red-400 text-xs mb-4">{error}</div>}
-
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-stone-400 text-xs block mb-1">Catalog Name *</label>
-              <input
-                name="name" value={form.name} onChange={handleChange}
-                placeholder="Good Food Good People"
-                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
-              />
+              <input name="name" value={form.name} onChange={handleChange} placeholder="Good Food Good People" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
             <div>
               <label className="text-stone-400 text-xs block mb-1">Slug * (URL)</label>
-              <input
-                name="slug" value={form.slug} onChange={handleChange}
-                placeholder="good-food-good-people"
-                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono"
-              />
+              <input name="slug" value={form.slug} onChange={handleChange} placeholder="good-food-good-people" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono" />
             </div>
           </div>
           <div>
             <label className="text-stone-400 text-xs block mb-1">Description</label>
-            <textarea
-              name="description" value={form.description} onChange={handleChange}
-              rows={3}
-              placeholder="Merchandise inspired by the food, people and local character…"
-              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none"
-            />
+            <textarea name="description" value={form.description} onChange={handleChange} rows={3} placeholder="Merchandise inspired by…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none" />
           </div>
           <div>
             <label className="text-stone-400 text-xs block mb-1">Cover Image URL</label>
-            <input
-              name="cover_image_url" value={form.cover_image_url} onChange={handleChange}
-              placeholder="https://…"
-              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
-            />
+            <input name="cover_image_url" value={form.cover_image_url} onChange={handleChange} placeholder="https://…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
           </div>
           <div className="grid grid-cols-2 gap-3 items-end">
             <div>
               <label className="text-stone-400 text-xs block mb-1">Display Order</label>
-              <input
-                name="display_order" value={form.display_order} onChange={handleChange}
-                type="number" min="0"
-                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
-              />
+              <input name="display_order" value={form.display_order} onChange={handleChange} type="number" min="0" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
             <div>
               <label className="text-stone-400 text-xs block mb-1">Status</label>
-              <button
-                type="button"
-                onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
-                className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.active ? 'bg-emerald-950/30 border-emerald-800 text-emerald-400' : 'bg-amber-950/30 border-amber-800 text-amber-400'}`}
-              >
+              <button type="button" onClick={() => setForm((p) => ({ ...p, active: !p.active }))} className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.active ? 'bg-emerald-950/30 border-emerald-800 text-emerald-400' : 'bg-amber-950/30 border-amber-800 text-amber-400'}`}>
                 {form.active ? 'Active' : 'Draft'}
               </button>
             </div>
           </div>
         </div>
-
         <div className="flex gap-3 mt-5">
           <button onClick={onClose} className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2.5 rounded-xl transition-colors">Cancel</button>
           <button onClick={submit} disabled={saving} className="flex-1 bg-amber-700 hover:bg-amber-600 text-white text-sm py-2.5 rounded-xl transition-colors disabled:opacity-60">
@@ -888,70 +1202,41 @@ function EditCatalogModal({ catalog, onClose, onSaved }: { catalog: Catalog; onC
           <h2 className="text-white font-semibold text-base">Edit Catalog</h2>
           <button onClick={onClose} className="text-stone-500 hover:text-white text-lg">✕</button>
         </div>
-
         {error && <div className="bg-red-950/50 border border-red-800 rounded-lg px-3 py-2 text-red-400 text-xs mb-4">{error}</div>}
-
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-stone-400 text-xs block mb-1">Catalog Name *</label>
-              <input
-                name="name" value={form.name} onChange={handleChange}
-                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
-              />
+              <input name="name" value={form.name} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
             <div>
               <label className="text-stone-400 text-xs block mb-1">Slug *</label>
-              <input
-                name="slug" value={form.slug} onChange={handleChange}
-                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono"
-              />
+              <input name="slug" value={form.slug} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono" />
             </div>
           </div>
           <div>
             <label className="text-stone-400 text-xs block mb-1">Description</label>
-            <textarea
-              name="description" value={form.description} onChange={handleChange}
-              rows={3}
-              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none"
-            />
+            <textarea name="description" value={form.description} onChange={handleChange} rows={3} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none" />
           </div>
           <div>
             <label className="text-stone-400 text-xs block mb-1">Cover Image URL</label>
-            <input
-              name="cover_image_url" value={form.cover_image_url} onChange={handleChange}
-              placeholder="https://…"
-              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
-            />
+            <input name="cover_image_url" value={form.cover_image_url} onChange={handleChange} placeholder="https://…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
           </div>
           <div className="grid grid-cols-2 gap-3 items-end">
             <div>
               <label className="text-stone-400 text-xs block mb-1">Display Order</label>
-              <input
-                name="display_order" value={form.display_order} onChange={handleChange}
-                type="number" min="0"
-                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
-              />
+              <input name="display_order" value={form.display_order} onChange={handleChange} type="number" min="0" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
             <div>
               <label className="text-stone-400 text-xs block mb-1">Status</label>
-              <button
-                type="button"
-                onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
-                className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.active ? 'bg-emerald-950/30 border-emerald-800 text-emerald-400' : 'bg-amber-950/30 border-amber-800 text-amber-400'}`}
-              >
+              <button type="button" onClick={() => setForm((p) => ({ ...p, active: !p.active }))} className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.active ? 'bg-emerald-950/30 border-emerald-800 text-emerald-400' : 'bg-amber-950/30 border-amber-800 text-amber-400'}`}>
                 {form.active ? 'Active' : 'Draft'}
               </button>
             </div>
           </div>
         </div>
-
         <div className="flex gap-3 mt-5">
-          <button
-            onClick={handleDelete}
-            disabled={deleting || saving}
-            className="bg-stone-800 hover:bg-red-950/50 text-stone-500 hover:text-red-400 text-sm px-4 py-2.5 rounded-xl border border-stone-700 hover:border-red-900 transition-colors disabled:opacity-60"
-          >
+          <button onClick={handleDelete} disabled={deleting || saving} className="bg-stone-800 hover:bg-red-950/50 text-stone-500 hover:text-red-400 text-sm px-4 py-2.5 rounded-xl border border-stone-700 hover:border-red-900 transition-colors disabled:opacity-60">
             {deleting ? 'Checking…' : 'Delete'}
           </button>
           <button onClick={onClose} className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2.5 rounded-xl transition-colors">Cancel</button>
@@ -1004,9 +1289,7 @@ function CreateShopModal({ onClose, onCreated }: { onClose: () => void; onCreate
           <h2 className="text-white font-semibold text-base">Create Heritage Shop / Story</h2>
           <button onClick={onClose} className="text-stone-500 hover:text-white text-lg">✕</button>
         </div>
-
         {error && <div className="bg-red-950/50 border border-red-800 rounded-lg px-3 py-2 text-red-400 text-xs mb-4">{error}</div>}
-
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -1055,7 +1338,6 @@ function CreateShopModal({ onClose, onCreated }: { onClose: () => void; onCreate
             <input name="cover_image_url" value={form.cover_image_url} onChange={handleChange} placeholder="https://…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
           </div>
         </div>
-
         <div className="flex gap-3 mt-5">
           <button onClick={onClose} className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2.5 rounded-xl transition-colors">Cancel</button>
           <button onClick={submit} disabled={saving} className="flex-1 bg-amber-700 hover:bg-amber-600 text-white text-sm py-2.5 rounded-xl transition-colors disabled:opacity-60">
@@ -1068,11 +1350,11 @@ function CreateShopModal({ onClose, onCreated }: { onClose: () => void; onCreate
 }
 
 // ---- Create Product Modal ----
-function CreateProductModal({ shopId, onClose, onCreated }: { shopId: string; onClose: () => void; onCreated: () => void }) {
+function CreateProductModal({ shopId, catalogId, onClose, onCreated }: { shopId: string; catalogId?: string; onClose: () => void; onCreated: () => void }) {
   const [form, setForm] = useState({
-    name: '', slug: '', description: '', story_context: '', heritage_note: '',
-    base_price: '', selling_price: '', product_type: 'other', sku: '',
-    mockup_url: '', design_front_url: '', design_back_url: '',
+    name: '', slug: '', description: '', story_context: '',
+    price: '', compare_at_price: '', product_type: 't_shirt',
+    mockup_url: '', featured: false, display_order: '0',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -1088,16 +1370,26 @@ function CreateProductModal({ shopId, onClose, onCreated }: { shopId: string; on
 
   const submit = async () => {
     if (!form.name) { setError('Product name is required'); return; }
+    if (!form.price || Number(form.price) < 0) { setError('Valid price is required'); return; }
     setSaving(true);
     const res = await fetch('/api/admin/shop/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         shop_id: shopId,
-        ...form,
-        base_price: Number(form.base_price ?? 0),
-        selling_price: Number(form.selling_price || form.base_price || 0),
+        catalog_id: catalogId || null,
+        name: form.name,
+        slug: form.slug || null,
+        description: form.description || null,
+        story_context: form.story_context || null,
+        price: Number(form.price),
+        compare_at_price: form.compare_at_price ? Number(form.compare_at_price) : null,
+        product_type: form.product_type,
         product_status: 'draft',
+        featured: form.featured,
+        mockup_url: form.mockup_url || null,
+        display_order: Number(form.display_order) || 0,
+        currency: 'INR',
       }),
     });
     const data = await res.json();
@@ -1110,74 +1402,234 @@ function CreateProductModal({ shopId, onClose, onCreated }: { shopId: string; on
       <div className="absolute inset-0 bg-black/70" onClick={onClose} />
       <div className="relative bg-stone-900 border border-stone-700 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-white font-semibold text-base">Create Product</h2>
+          <h2 className="text-white font-semibold text-base">Add Product</h2>
           <button onClick={onClose} className="text-stone-500 hover:text-white text-lg">✕</button>
         </div>
-
+        {catalogId && (
+          <div className="bg-amber-950/30 border border-amber-800 rounded-lg px-3 py-2 text-amber-400 text-xs mb-4">
+            This product will be added to the selected catalog.
+          </div>
+        )}
         {error && <div className="bg-red-950/50 border border-red-800 rounded-lg px-3 py-2 text-red-400 text-xs mb-4">{error}</div>}
-
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-stone-400 text-xs block mb-1">Product Name *</label>
-              <input name="name" value={form.name} onChange={handleChange} placeholder="Heritage T-Shirt" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              <input name="name" value={form.name} onChange={handleChange} placeholder="Good Food Good People T-Shirt" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
             <div>
               <label className="text-stone-400 text-xs block mb-1">Product Type</label>
               <select name="product_type" value={form.product_type} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500">
-                <option value="t_shirt">T-Shirt</option>
-                <option value="tote_bag">Tote Bag</option>
-                <option value="poster">Poster</option>
-                <option value="mug">Mug</option>
-                <option value="cap">Cap</option>
-                <option value="other">Other</option>
+                {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
             </div>
           </div>
           <div>
-            <label className="text-stone-400 text-xs block mb-1">Description</label>
-            <textarea name="description" value={form.description} onChange={handleChange} rows={2} placeholder="Product description…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none" />
+            <label className="text-stone-400 text-xs block mb-1">Slug (URL-safe, auto-generated if blank)</label>
+            <input name="slug" value={form.slug} onChange={handleChange} placeholder="good-food-good-people-t-shirt" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono" />
           </div>
           <div>
-            <label className="text-stone-400 text-xs block mb-1">Story / Context (shown on product card)</label>
+            <label className="text-stone-400 text-xs block mb-1">Description</label>
+            <textarea name="description" value={form.description} onChange={handleChange} rows={2} placeholder="Premium cotton T-shirt inspired by…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none" />
+          </div>
+          <div>
+            <label className="text-stone-400 text-xs block mb-1">Story / Context</label>
             <textarea name="story_context" value={form.story_context} onChange={handleChange} rows={2} placeholder="The story behind this product…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-stone-400 text-xs block mb-1">Base Price (₹)</label>
-              <input name="base_price" value={form.base_price} onChange={handleChange} type="number" placeholder="799" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              <label className="text-stone-400 text-xs block mb-1">Selling Price ₹ *</label>
+              <input name="price" value={form.price} onChange={handleChange} type="number" min="0" placeholder="699" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
             <div>
-              <label className="text-stone-400 text-xs block mb-1">Selling Price (₹)</label>
-              <input name="selling_price" value={form.selling_price} onChange={handleChange} type="number" placeholder="799" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              <label className="text-stone-400 text-xs block mb-1">Compare-at Price ₹ (optional)</label>
+              <input name="compare_at_price" value={form.compare_at_price} onChange={handleChange} type="number" min="0" placeholder="899" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
           </div>
           <div>
-            <label className="text-stone-400 text-xs block mb-1">Product Mockup URL</label>
-            <input name="mockup_url" value={form.mockup_url} onChange={handleChange} placeholder="https://… (finished product image)" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+            <label className="text-stone-400 text-xs block mb-1">Product Image URL (mockup)</label>
+            <input name="mockup_url" value={form.mockup_url} onChange={handleChange} placeholder="https://…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 items-end">
             <div>
-              <label className="text-stone-400 text-xs block mb-1">Design Front URL</label>
-              <input name="design_front_url" value={form.design_front_url} onChange={handleChange} placeholder="https://…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              <label className="text-stone-400 text-xs block mb-1">Display Order</label>
+              <input name="display_order" value={form.display_order} onChange={handleChange} type="number" min="0" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
             </div>
             <div>
-              <label className="text-stone-400 text-xs block mb-1">Design Back URL</label>
-              <input name="design_back_url" value={form.design_back_url} onChange={handleChange} placeholder="https://…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              <label className="text-stone-400 text-xs block mb-1">Featured</label>
+              <button type="button" onClick={() => setForm((p) => ({ ...p, featured: !p.featured }))} className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.featured ? 'bg-amber-950/30 border-amber-800 text-amber-400' : 'bg-stone-800 border-stone-700 text-stone-500'}`}>
+                {form.featured ? '★ Featured' : '☆ Not Featured'}
+              </button>
             </div>
-          </div>
-          <div>
-            <label className="text-stone-400 text-xs block mb-1">SKU (optional)</label>
-            <input name="sku" value={form.sku} onChange={handleChange} placeholder="ABC-TSHIRT-001" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono" />
           </div>
         </div>
-
-        <p className="text-stone-600 text-xs mt-3">Product will be created as DRAFT. Publish it from the products list after adding variants.</p>
-
+        <p className="text-stone-600 text-xs mt-3">Product will be created as DRAFT. Publish it after adding variants.</p>
         <div className="flex gap-3 mt-4">
           <button onClick={onClose} className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2.5 rounded-xl transition-colors">Cancel</button>
           <button onClick={submit} disabled={saving} className="flex-1 bg-amber-700 hover:bg-amber-600 text-white text-sm py-2.5 rounded-xl transition-colors disabled:opacity-60">
             {saving ? 'Creating…' : 'Create Product'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- Edit Product Modal ----
+function EditProductModal({ product, onClose, onSaved }: { product: Product; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({
+    name: product.name,
+    slug: product.slug ?? '',
+    description: '',
+    story_context: '',
+    price: String(product.selling_price ?? product.price),
+    compare_at_price: product.compare_at_price ? String(product.compare_at_price) : '',
+    product_type: product.product_type ?? 't_shirt',
+    product_status: product.product_status ?? 'draft',
+    featured: product.featured,
+    mockup_url: '',
+    display_order: String(product.display_order ?? 0),
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetch(`/api/admin/shop/products?productId=${product.id}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.product) {
+          const p = data.product;
+          setForm({
+            name: p.name,
+            slug: p.slug ?? '',
+            description: p.description ?? '',
+            story_context: p.story_context ?? '',
+            price: String(p.selling_price ?? p.price),
+            compare_at_price: p.compare_at_price ? String(p.compare_at_price) : '',
+            product_type: p.product_type ?? 't_shirt',
+            product_status: p.product_status ?? 'draft',
+            featured: p.featured ?? false,
+            mockup_url: p.mockup_url ?? '',
+            display_order: String(p.display_order ?? p.sort_order ?? 0),
+          });
+        }
+        setLoading(false);
+      });
+  }, [product.id]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setForm((p) => ({ ...p, [name]: value }));
+  };
+
+  const submit = async () => {
+    if (!form.name) { setError('Product name is required'); return; }
+    if (Number(form.price) < 0) { setError('Price cannot be negative'); return; }
+    setSaving(true);
+    const res = await fetch('/api/admin/shop/products', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: product.id,
+        name: form.name,
+        slug: form.slug || null,
+        description: form.description || null,
+        story_context: form.story_context || null,
+        price: Number(form.price),
+        selling_price: Number(form.price),
+        base_price: Number(form.price),
+        compare_at_price: form.compare_at_price ? Number(form.compare_at_price) : null,
+        product_type: form.product_type,
+        product_status: form.product_status,
+        featured: form.featured,
+        mockup_url: form.mockup_url || null,
+        display_order: Number(form.display_order) || 0,
+        sort_order: Number(form.display_order) || 0,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) { setError(data.error ?? 'Failed to update product'); setSaving(false); return; }
+    onSaved();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
+      <div className="relative bg-stone-900 border border-stone-700 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-white font-semibold text-base">Edit Product</h2>
+          <button onClick={onClose} className="text-stone-500 hover:text-white text-lg">✕</button>
+        </div>
+        {error && <div className="bg-red-950/50 border border-red-800 rounded-lg px-3 py-2 text-red-400 text-xs mb-4">{error}</div>}
+        {loading ? (
+          <p className="text-stone-500 text-sm">Loading…</p>
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-stone-400 text-xs block mb-1">Product Name *</label>
+                <input name="name" value={form.name} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              </div>
+              <div>
+                <label className="text-stone-400 text-xs block mb-1">Product Type</label>
+                <select name="product_type" value={form.product_type} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500">
+                  {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Slug</label>
+              <input name="slug" value={form.slug} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono" />
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Description</label>
+              <textarea name="description" value={form.description} onChange={handleChange} rows={2} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none" />
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Story / Context</label>
+              <textarea name="story_context" value={form.story_context} onChange={handleChange} rows={2} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-stone-400 text-xs block mb-1">Selling Price ₹ *</label>
+                <input name="price" value={form.price} onChange={handleChange} type="number" min="0" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              </div>
+              <div>
+                <label className="text-stone-400 text-xs block mb-1">Compare-at Price ₹</label>
+                <input name="compare_at_price" value={form.compare_at_price} onChange={handleChange} type="number" min="0" placeholder="Leave blank to remove" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              </div>
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Product Image URL (mockup)</label>
+              <input name="mockup_url" value={form.mockup_url} onChange={handleChange} placeholder="https://…" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+            </div>
+            <div className="grid grid-cols-3 gap-3 items-end">
+              <div>
+                <label className="text-stone-400 text-xs block mb-1">Status</label>
+                <select name="product_status" value={form.product_status} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500">
+                  <option value="draft">Draft</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-stone-400 text-xs block mb-1">Display Order</label>
+                <input name="display_order" value={form.display_order} onChange={handleChange} type="number" min="0" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+              </div>
+              <div>
+                <label className="text-stone-400 text-xs block mb-1">Featured</label>
+                <button type="button" onClick={() => setForm((p) => ({ ...p, featured: !p.featured }))} className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.featured ? 'bg-amber-950/30 border-amber-800 text-amber-400' : 'bg-stone-800 border-stone-700 text-stone-500'}`}>
+                  {form.featured ? '★ Featured' : '☆ Not Featured'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="flex gap-3 mt-5">
+          <button onClick={onClose} className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2.5 rounded-xl transition-colors">Cancel</button>
+          <button onClick={submit} disabled={saving || loading} className="flex-1 bg-amber-700 hover:bg-amber-600 text-white text-sm py-2.5 rounded-xl transition-colors disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save Changes'}
           </button>
         </div>
       </div>

@@ -327,7 +327,14 @@ function ProductCard({
       </div>
 
       <div className="p-4 sm:p-5 flex flex-col flex-1">
-        <h3 className="font-semibold text-foreground text-sm sm:text-base mb-1 leading-snug">{product.name}</h3>
+        <h3 className="font-semibold text-foreground text-sm sm:text-base mb-1 leading-snug">
+          <Link
+            href={`/shop/${shop.slug}/product/${product.slug}`}
+            className="text-inherit hover:underline"
+          >
+            {product.name}
+          </Link>
+        </h3>
 
         {product.story_context && (
           <p className="text-xs text-lime/70 italic leading-relaxed mb-2 line-clamp-2">{product.story_context}</p>

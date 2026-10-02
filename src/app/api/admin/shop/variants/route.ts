@@ -9,12 +9,22 @@ async function verifyAdmin() {
   return { ok: meta?.role === 'admin', supabase };
 }
 
+function generateSKU(productName: string, size: string, color: string): string {
+  const namePart = productName
+    .split(' ')
+    .map((w) => w.charAt(0).toUpperCase())
+    .join('')
+    .slice(0, 4);
+  const colorPart = color.toUpperCase().slice(0, 3);
+  const sizePart = size.toUpperCase();
+  return `${namePart}-${colorPart}-${sizePart}`;
+}
+
 export async function GET(request: NextRequest) {
   const { ok, supabase } = await verifyAdmin();
   if (!ok) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { searchParams } = new URL(request.url);
-  const shopId = searchParams.get('shopId');
   const productId = searchParams.get('productId');
 
   if (productId) {
@@ -27,7 +37,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ variants: data ?? [] });
   }
 
-  if (!shopId) return NextResponse.json({ error: 'Missing shopId or productId' }, { status: 400 });
   return NextResponse.json({ variants: [] });
 }
 
@@ -42,6 +51,37 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'product_id and variant_name are required' }, { status: 400 });
   }
 
+  // Validate price_override
+  if (price_override !== null && price_override !== undefined && Number(price_override) < 0) {
+    return NextResponse.json({ error: 'Variant price cannot be negative' }, { status: 400 });
+  }
+
+  // Generate SKU if not provided
+  let finalSku = sku || null;
+  if (!finalSku && size && color) {
+    // Get product name for SKU generation
+    const { data: product } = await supabase
+      .from('shop_products')
+      .select('name')
+      .eq('id', product_id)
+      .single();
+    if (product) {
+      finalSku = generateSKU(product.name, size, color);
+    }
+  }
+
+  // Check SKU uniqueness
+  if (finalSku) {
+    const { data: existing } = await supabase
+      .from('product_variants')
+      .select('id')
+      .eq('sku', finalSku)
+      .limit(1);
+    if (existing && existing.length > 0) {
+      return NextResponse.json({ error: `SKU "${finalSku}" already exists. Please use a unique SKU.` }, { status: 409 });
+    }
+  }
+
   const { data, error } = await supabase
     .from('product_variants')
     .insert({
@@ -49,7 +89,7 @@ export async function POST(request: NextRequest) {
       variant_name,
       size: size || null,
       color: color || null,
-      sku: sku || null,
+      sku: finalSku,
       price_override: price_override ? Number(price_override) : null,
       sort_order: sort_order ?? 0,
       active: true,
@@ -68,6 +108,26 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json();
   const { id, ...updates } = body;
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+
+  // Validate price_override
+  if ('price_override' in updates && updates.price_override !== null) {
+    if (Number(updates.price_override) < 0) {
+      return NextResponse.json({ error: 'Variant price cannot be negative' }, { status: 400 });
+    }
+  }
+
+  // Check SKU uniqueness if being updated
+  if (updates.sku) {
+    const { data: existing } = await supabase
+      .from('product_variants')
+      .select('id')
+      .eq('sku', updates.sku)
+      .neq('id', id)
+      .limit(1);
+    if (existing && existing.length > 0) {
+      return NextResponse.json({ error: `SKU "${updates.sku}" already exists.` }, { status: 409 });
+    }
+  }
 
   const allowedFields = ['variant_name', 'size', 'color', 'sku', 'price_override', 'active', 'sort_order'];
   const safeUpdates: Record<string, unknown> = {};
