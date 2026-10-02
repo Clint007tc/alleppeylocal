@@ -30,9 +30,24 @@ interface Product {
   mockup_url?: string;
 }
 
+interface Catalog {
+  id: string;
+  shop_id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  cover_image_url?: string;
+  active: boolean;
+  display_order: number;
+  product_count: number;
+  created_at: string;
+}
+
 interface ShopWithProducts extends Shop {
   products?: Product[];
   expanded?: boolean;
+  catalogsExpanded?: boolean;
+  catalogs?: Catalog[];
 }
 
 const productTypeLabel: Record<string, string> = {
@@ -55,6 +70,8 @@ export default function AdminShopsPage() {
   const [showCreateProduct, setShowCreateProduct] = useState<string | null>(null); // shopId
   const [showVariants, setShowVariants] = useState<string | null>(null); // productId
   const [showQR, setShowQR] = useState<string | null>(null); // shopId
+  const [showCreateCatalog, setShowCreateCatalog] = useState<string | null>(null); // shopId
+  const [editCatalog, setEditCatalog] = useState<Catalog | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -82,11 +99,25 @@ export default function AdminShopsPage() {
     setShops((prev) => prev.map((s) => s.id === shopId ? { ...s, products: data?.products ?? [], expanded: true } : s));
   };
 
+  const loadCatalogs = async (shopId: string) => {
+    const res = await fetch(`/api/admin/shop/catalogs?shopId=${shopId}`);
+    const data = await res.json();
+    setShops((prev) => prev.map((s) => s.id === shopId ? { ...s, catalogs: data?.catalogs ?? [], catalogsExpanded: true } : s));
+  };
+
   const toggleExpand = (shop: ShopWithProducts) => {
     if (shop.expanded) {
       setShops((prev) => prev.map((s) => s.id === shop.id ? { ...s, expanded: false } : s));
     } else {
       loadProducts(shop.id);
+    }
+  };
+
+  const toggleCatalogsExpand = (shop: ShopWithProducts) => {
+    if (shop.catalogsExpanded) {
+      setShops((prev) => prev.map((s) => s.id === shop.id ? { ...s, catalogsExpanded: false } : s));
+    } else {
+      loadCatalogs(shop.id);
     }
   };
 
@@ -194,6 +225,9 @@ export default function AdminShopsPage() {
                   <button onClick={() => setShowQR(showQR === shop.id ? null : shop.id)} className="text-xs text-stone-500 hover:text-white transition-colors px-2 py-1 rounded border border-stone-700">
                     QR
                   </button>
+                  <button onClick={() => toggleCatalogsExpand(shop)} className="text-xs text-amber-500 hover:text-amber-300 transition-colors px-2 py-1 rounded border border-amber-800 hover:border-amber-600">
+                    {shop.catalogsExpanded ? 'Catalogs ▲' : 'Catalogs ▼'}
+                  </button>
                   <button onClick={() => setShowCreateProduct(shop.id)} className="text-xs text-amber-400 hover:text-amber-300 transition-colors px-2 py-1 rounded border border-amber-800 hover:border-amber-600">
                     + Product
                   </button>
@@ -209,6 +243,18 @@ export default function AdminShopsPage() {
               {/* QR Panel */}
               {showQR === shop.id && (
                 <QRPanel shopId={shop.id} shopSlug={shop.slug} shopName={shop.name} onClose={() => setShowQR(null)} />
+              )}
+
+              {/* Catalogs Panel */}
+              {shop.catalogsExpanded && (
+                <CatalogsPanel
+                  shop={shop}
+                  catalogs={shop.catalogs ?? []}
+                  onAddCatalog={() => setShowCreateCatalog(shop.id)}
+                  onEditCatalog={(catalog) => setEditCatalog(catalog)}
+                  onRefresh={() => loadCatalogs(shop.id)}
+                  onFlash={flash}
+                />
               )}
 
               {/* Products */}
@@ -283,6 +329,138 @@ export default function AdminShopsPage() {
             flash('Product created!');
           }}
         />
+      )}
+
+      {/* Create Catalog Modal */}
+      {showCreateCatalog && (
+        <CreateCatalogModal
+          shopId={showCreateCatalog}
+          onClose={() => setShowCreateCatalog(null)}
+          onCreated={(shopId) => {
+            setShowCreateCatalog(null);
+            loadCatalogs(shopId);
+            flash('Catalog created!');
+          }}
+        />
+      )}
+
+      {/* Edit Catalog Modal */}
+      {editCatalog && (
+        <EditCatalogModal
+          catalog={editCatalog}
+          onClose={() => setEditCatalog(null)}
+          onSaved={() => {
+            const shopId = editCatalog.shop_id;
+            setEditCatalog(null);
+            loadCatalogs(shopId);
+            flash('Catalog updated!');
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---- Catalogs Panel ----
+function CatalogsPanel({
+  shop,
+  catalogs,
+  onAddCatalog,
+  onEditCatalog,
+  onRefresh,
+  onFlash,
+}: {
+  shop: ShopWithProducts;
+  catalogs: Catalog[];
+  onAddCatalog: () => void;
+  onEditCatalog: (catalog: Catalog) => void;
+  onRefresh: () => void;
+  onFlash: (msg: string) => void;
+}) {
+  const [toggling, setToggling] = useState<string | null>(null);
+
+  const toggleActive = async (catalog: Catalog) => {
+    setToggling(catalog.id);
+    await fetch('/api/admin/shop/catalogs', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: catalog.id, active: !catalog.active }),
+    });
+    onRefresh();
+    setToggling(null);
+    onFlash(catalog.active ? 'Catalog deactivated' : 'Catalog activated');
+  };
+
+  return (
+    <div className="border-t border-stone-800 bg-stone-950/50 px-5 py-4">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-stone-400 text-xs uppercase tracking-widest">Catalogs — {shop.name}</h3>
+        <button
+          onClick={onAddCatalog}
+          className="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg transition-colors"
+        >
+          + Add Catalog
+        </button>
+      </div>
+
+      {catalogs.length === 0 ? (
+        <p className="text-stone-600 text-xs">No catalogs yet. Add one to organise products into collections.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-stone-500 border-b border-stone-800">
+                <th className="text-left pb-2 font-normal">Catalog</th>
+                <th className="text-right pb-2 font-normal pr-4">Products</th>
+                <th className="text-left pb-2 font-normal">Status</th>
+                <th className="text-right pb-2 font-normal pr-4">Order</th>
+                <th className="text-left pb-2 font-normal">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-800/50">
+              {catalogs.map((catalog) => (
+                <tr key={catalog.id} className="group">
+                  <td className="py-2.5 pr-4">
+                    <div>
+                      <span className="text-white font-medium">{catalog.name}</span>
+                      <span className="text-stone-600 ml-2 font-mono">{catalog.slug}</span>
+                    </div>
+                    {catalog.description && (
+                      <p className="text-stone-600 text-xs mt-0.5 truncate max-w-xs">{catalog.description}</p>
+                    )}
+                  </td>
+                  <td className="py-2.5 text-right pr-4 text-stone-400">{catalog.product_count}</td>
+                  <td className="py-2.5 pr-4">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded border text-xs ${catalog.active ? 'text-emerald-400 border-emerald-800 bg-emerald-950/30' : 'text-amber-400 border-amber-800 bg-amber-950/30'}`}>
+                      {catalog.active ? 'Active' : 'Draft'}
+                    </span>
+                  </td>
+                  <td className="py-2.5 text-right pr-4 text-stone-500">{catalog.display_order}</td>
+                  <td className="py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => onEditCatalog(catalog)}
+                        className="text-xs text-stone-400 border border-stone-700 px-2 py-0.5 rounded hover:text-white hover:border-stone-500 transition-colors"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => toggleActive(catalog)}
+                        disabled={toggling === catalog.id}
+                        className={`text-xs px-2 py-0.5 rounded border transition-colors disabled:opacity-50 ${
+                          catalog.active
+                            ? 'text-stone-400 border-stone-700 hover:text-amber-400 hover:border-amber-800' :'text-emerald-400 border-emerald-800 hover:bg-emerald-950/30'
+                        }`}
+                      >
+                        {toggling === catalog.id ? '…' : catalog.active ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -525,6 +703,263 @@ function VariantsPanel({ productId, productName, onClose }: { productId: string;
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// ---- Create Catalog Modal ----
+function CreateCatalogModal({ shopId, onClose, onCreated }: { shopId: string; onClose: () => void; onCreated: (shopId: string) => void }) {
+  const [form, setForm] = useState({
+    name: '', slug: '', description: '', cover_image_url: '', display_order: '0', active: false,
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setForm((p) => ({
+      ...p,
+      [name]: value,
+      ...(name === 'name' && !p.slug
+        ? { slug: value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
+        : {}),
+    }));
+  };
+
+  const submit = async () => {
+    if (!form.name || !form.slug) { setError('Catalog name and slug are required'); return; }
+    setSaving(true);
+    const res = await fetch('/api/admin/shop/catalogs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        shop_id: shopId,
+        name: form.name,
+        slug: form.slug,
+        description: form.description || null,
+        cover_image_url: form.cover_image_url || null,
+        display_order: Number(form.display_order) || 0,
+        active: form.active,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) { setError(data.error ?? 'Failed to create catalog'); setSaving(false); return; }
+    onCreated(shopId);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
+      <div className="relative bg-stone-900 border border-stone-700 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-white font-semibold text-base">Add Catalog</h2>
+          <button onClick={onClose} className="text-stone-500 hover:text-white text-lg">✕</button>
+        </div>
+
+        {error && <div className="bg-red-950/50 border border-red-800 rounded-lg px-3 py-2 text-red-400 text-xs mb-4">{error}</div>}
+
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Catalog Name *</label>
+              <input
+                name="name" value={form.name} onChange={handleChange}
+                placeholder="Good Food Good People"
+                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
+              />
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Slug * (URL)</label>
+              <input
+                name="slug" value={form.slug} onChange={handleChange}
+                placeholder="good-food-good-people"
+                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-stone-400 text-xs block mb-1">Description</label>
+            <textarea
+              name="description" value={form.description} onChange={handleChange}
+              rows={3}
+              placeholder="Merchandise inspired by the food, people and local character…"
+              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none"
+            />
+          </div>
+          <div>
+            <label className="text-stone-400 text-xs block mb-1">Cover Image URL</label>
+            <input
+              name="cover_image_url" value={form.cover_image_url} onChange={handleChange}
+              placeholder="https://…"
+              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3 items-end">
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Display Order</label>
+              <input
+                name="display_order" value={form.display_order} onChange={handleChange}
+                type="number" min="0"
+                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
+              />
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Status</label>
+              <button
+                type="button"
+                onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
+                className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.active ? 'bg-emerald-950/30 border-emerald-800 text-emerald-400' : 'bg-amber-950/30 border-amber-800 text-amber-400'}`}
+              >
+                {form.active ? 'Active' : 'Draft'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-5">
+          <button onClick={onClose} className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2.5 rounded-xl transition-colors">Cancel</button>
+          <button onClick={submit} disabled={saving} className="flex-1 bg-amber-700 hover:bg-amber-600 text-white text-sm py-2.5 rounded-xl transition-colors disabled:opacity-60">
+            {saving ? 'Creating…' : 'Create Catalog'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- Edit Catalog Modal ----
+function EditCatalogModal({ catalog, onClose, onSaved }: { catalog: Catalog; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({
+    name: catalog.name,
+    slug: catalog.slug,
+    description: catalog.description ?? '',
+    cover_image_url: catalog.cover_image_url ?? '',
+    display_order: String(catalog.display_order),
+    active: catalog.active,
+  });
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setForm((p) => ({ ...p, [name]: value }));
+  };
+
+  const submit = async () => {
+    if (!form.name || !form.slug) { setError('Name and slug are required'); return; }
+    setSaving(true);
+    const res = await fetch('/api/admin/shop/catalogs', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: catalog.id,
+        name: form.name,
+        slug: form.slug,
+        description: form.description || null,
+        cover_image_url: form.cover_image_url || null,
+        display_order: Number(form.display_order) || 0,
+        active: form.active,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) { setError(data.error ?? 'Failed to update catalog'); setSaving(false); return; }
+    onSaved();
+  };
+
+  const handleDelete = async () => {
+    if (!confirm('Delete this catalog? This cannot be undone if no products are attached.')) return;
+    setDeleting(true);
+    const res = await fetch('/api/admin/shop/catalogs', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: catalog.id, action: 'delete' }),
+    });
+    const data = await res.json();
+    if (!res.ok) { setError(data.error ?? 'Cannot delete catalog'); setDeleting(false); return; }
+    onSaved();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
+      <div className="relative bg-stone-900 border border-stone-700 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-white font-semibold text-base">Edit Catalog</h2>
+          <button onClick={onClose} className="text-stone-500 hover:text-white text-lg">✕</button>
+        </div>
+
+        {error && <div className="bg-red-950/50 border border-red-800 rounded-lg px-3 py-2 text-red-400 text-xs mb-4">{error}</div>}
+
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Catalog Name *</label>
+              <input
+                name="name" value={form.name} onChange={handleChange}
+                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
+              />
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Slug *</label>
+              <input
+                name="slug" value={form.slug} onChange={handleChange}
+                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-stone-400 text-xs block mb-1">Description</label>
+            <textarea
+              name="description" value={form.description} onChange={handleChange}
+              rows={3}
+              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 resize-none"
+            />
+          </div>
+          <div>
+            <label className="text-stone-400 text-xs block mb-1">Cover Image URL</label>
+            <input
+              name="cover_image_url" value={form.cover_image_url} onChange={handleChange}
+              placeholder="https://…"
+              className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3 items-end">
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Display Order</label>
+              <input
+                name="display_order" value={form.display_order} onChange={handleChange}
+                type="number" min="0"
+                className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500"
+              />
+            </div>
+            <div>
+              <label className="text-stone-400 text-xs block mb-1">Status</label>
+              <button
+                type="button"
+                onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
+                className={`w-full text-sm py-2 rounded-lg border transition-colors ${form.active ? 'bg-emerald-950/30 border-emerald-800 text-emerald-400' : 'bg-amber-950/30 border-amber-800 text-amber-400'}`}
+              >
+                {form.active ? 'Active' : 'Draft'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-5">
+          <button
+            onClick={handleDelete}
+            disabled={deleting || saving}
+            className="bg-stone-800 hover:bg-red-950/50 text-stone-500 hover:text-red-400 text-sm px-4 py-2.5 rounded-xl border border-stone-700 hover:border-red-900 transition-colors disabled:opacity-60"
+          >
+            {deleting ? 'Checking…' : 'Delete'}
+          </button>
+          <button onClick={onClose} className="flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm py-2.5 rounded-xl transition-colors">Cancel</button>
+          <button onClick={submit} disabled={saving} className="flex-1 bg-amber-700 hover:bg-amber-600 text-white text-sm py-2.5 rounded-xl transition-colors disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
