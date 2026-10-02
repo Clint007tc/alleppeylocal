@@ -2,13 +2,13 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import MobileBookingBar from '@/app/components/MobileBookingBar';
 import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
-import ShopDetail from './components/ShopDetail';
+import ShopStorefront from './components/ShopStorefront';
 import { createClient } from '@/lib/supabase/server';
 
 interface Props {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ preview?: string }>;
 }
 
 export async function generateMetadata({ params }: Props) {
@@ -16,77 +16,93 @@ export async function generateMetadata({ params }: Props) {
   const supabase = await createClient();
   const { data: shop } = await supabase
     .from('shops')
-    .select('name, short_description, tagline, story')
+    .select('name, short_description, tagline, story, location')
     .eq('slug', slug)
     .eq('active', true)
     .single();
 
-  if (!shop) return { title: 'Collection Not Found — Hidden Road Tours' };
+  if (!shop) return { title: 'Shop Not Found' };
 
+  const location = shop.location ?? 'Kerala';
   return {
-    title: `${shop.name} — Heritage Collection | Hidden Road Tours`,
-    description: shop.short_description ?? shop.tagline ?? shop.story?.slice(0, 160) ?? `Shop heritage merchandise from ${shop.name}.`,
+    title: `${shop.name} ${location} | Local Story & Merchandise`,
+    description: `Discover the story of ${shop.name} in ${location} and explore its locally inspired merchandise collection.`,
+    openGraph: {
+      title: `${shop.name} ${location} | Local Story & Merchandise`,
+      description: shop.short_description ?? shop.tagline ?? `Discover ${shop.name} in ${location}.`,
+    },
   };
 }
 
 export const revalidate = 60;
 
-export default async function ShopDetailPage({ params }: Props) {
+export default async function ShopStorefrontPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const { preview } = await searchParams;
   const supabase = await createClient();
 
-  const { data: shop } = await supabase
-    .from('shops')
-    .select('*')
-    .eq('slug', slug)
-    .eq('active', true)
-    .single();
+  // Admin preview mode: allow viewing inactive shop/catalogs/products
+  const isAdminPreview = preview === 'admin';
+
+  let shopQuery = supabase.from('shops').select('*').eq('slug', slug);
+  if (!isAdminPreview) shopQuery = shopQuery.eq('active', true);
+  const { data: shop } = await shopQuery.single();
 
   if (!shop) notFound();
 
-  const { data: rawProducts } = await supabase
-    .from('shop_products')
-    .select('*')
+  // Fetch catalogs
+  let catalogQuery = supabase
+    .from('shop_catalogs')
+    .select('id, name, slug, description, cover_image_url, active, display_order')
     .eq('shop_id', shop.id)
-    .eq('active', true)
-    .in('product_status', ['active'])
-    .order('featured', { ascending: false })
-    .order('sort_order', { ascending: true })
-    .order('created_at', { ascending: true });
+    .order('display_order', { ascending: true });
+  if (!isAdminPreview) catalogQuery = catalogQuery.eq('active', true);
+  const { data: catalogs } = await catalogQuery;
 
-  // Fetch variants for each product
-  const products = await Promise.all(
-    (rawProducts ?? []).map(async (product) => {
-      const { data: variants } = await supabase
-        .from('product_variants')
-        .select('id, variant_name, size, color, price_override, sku')
-        .eq('product_id', product.id)
-        .eq('active', true)
-        .order('sort_order', { ascending: true });
-
-      return {
-        ...product,
-        variants: (variants ?? []).map((v) => ({
-          id: v.id,
-          variantName: v.variant_name,
-          size: v.size,
-          color: v.color,
-          priceOverride: v.price_override,
-          sku: v.sku,
-        })),
-      };
+  // Fetch products per catalog
+  const catalogsWithProducts = await Promise.all(
+    (catalogs ?? []).map(async (catalog) => {
+      let productQuery = supabase
+        .from('shop_products')
+        .select('id, name, slug, price, selling_price, compare_at_price, currency, product_type, mockup_url, image_url, featured, description, story_context, product_status, active, display_order')
+        .eq('shop_id', shop.id)
+        .eq('catalog_id', catalog.id)
+        .order('featured', { ascending: false })
+        .order('display_order', { ascending: true });
+      if (!isAdminPreview) {
+        productQuery = productQuery.eq('active', true).eq('product_status', 'active');
+      }
+      const { data: products } = await productQuery;
+      return { ...catalog, products: products ?? [] };
     })
   );
+
+  // Also fetch products not in any catalog (for shops without catalogs)
+  let standaloneQuery = supabase
+    .from('shop_products')
+    .select('id, name, slug, price, selling_price, compare_at_price, currency, product_type, mockup_url, image_url, featured, description, story_context, product_status, active, display_order')
+    .eq('shop_id', shop.id)
+    .is('catalog_id', null)
+    .order('featured', { ascending: false })
+    .order('display_order', { ascending: true });
+  if (!isAdminPreview) {
+    standaloneQuery = standaloneQuery.eq('active', true).eq('product_status', 'active');
+  }
+  const { data: standaloneProducts } = await standaloneQuery;
 
   return (
     <>
       <Header />
       <ScrollAnimationInit />
-      <main className="pb-20 lg:pb-0">
-        <ShopDetail shop={shop} products={products} />
+      <main>
+        <ShopStorefront
+          shop={shop}
+          catalogs={catalogsWithProducts}
+          standaloneProducts={standaloneProducts ?? []}
+          isAdminPreview={isAdminPreview}
+        />
       </main>
       <Footer />
-      <MobileBookingBar />
     </>
   );
 }

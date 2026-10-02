@@ -8,6 +8,10 @@ interface Shop {
   name: string;
   slug: string;
   location?: string;
+  story?: string;
+  heritage?: string;
+  owner_name?: string;
+  active?: boolean;
 }
 
 interface Variant {
@@ -17,6 +21,7 @@ interface Variant {
   color?: string;
   price_override?: number | null;
   sku?: string;
+  active?: boolean;
 }
 
 interface Product {
@@ -25,6 +30,7 @@ interface Product {
   slug: string;
   description?: string;
   story_context?: string;
+  heritage_note?: string;
   price: number;
   selling_price?: number;
   compare_at_price?: number | null;
@@ -34,12 +40,15 @@ interface Product {
   design_front_url?: string;
   gallery_images?: string[];
   featured?: boolean;
+  product_status?: string;
+  active?: boolean;
 }
 
 interface Props {
   shop: Shop;
   product: Product;
   variants: Variant[];
+  isAdminPreview?: boolean;
 }
 
 const productTypeLabel: Record<string, string> = {
@@ -58,13 +67,13 @@ const productTypeLabel: Record<string, string> = {
   other: 'Merchandise',
 };
 
-export default function ProductDetail({ shop, product, variants }: Props) {
+export default function ProductDetail({ shop, product, variants, isAdminPreview }: Props) {
   const sizes = [...new Set(variants.filter((v) => v.size).map((v) => v.size!))];
   const colors = [...new Set(variants.filter((v) => v.color).map((v) => v.color!))];
 
   const [selectedSize, setSelectedSize] = useState<string | null>(sizes[0] ?? null);
   const [selectedColor, setSelectedColor] = useState<string | null>(colors[0] ?? null);
-  const [activeImage, setActiveImage] = useState<string | null>(product.mockup_url ?? null);
+  const [activeImage, setActiveImage] = useState<string | null>(product.mockup_url ?? product.design_front_url ?? null);
 
   const selectedVariant = variants.find(
     (v) =>
@@ -75,36 +84,46 @@ export default function ProductDetail({ shop, product, variants }: Props) {
   const basePrice = product.selling_price ?? product.price;
   const displayPrice = selectedVariant?.price_override ?? basePrice;
   const compareAtPrice = product.compare_at_price;
-  const showDiscount = compareAtPrice && compareAtPrice > displayPrice;
+  const showDiscount = compareAtPrice && Number(compareAtPrice) > Number(displayPrice);
 
-  const galleryImages = product.gallery_images ?? [];
+  const galleryImages = Array.isArray(product.gallery_images) ? product.gallery_images : [];
   const allImages = [
     ...(product.mockup_url ? [product.mockup_url] : []),
     ...(product.design_front_url ? [product.design_front_url] : []),
     ...galleryImages,
   ];
 
+  const previewSuffix = isAdminPreview ? '?preview=admin' : '';
+
   return (
-    <div className="bg-background min-h-screen pt-24 sm:pt-28">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
+    <div className="bg-background min-h-screen">
+      {/* Admin Preview Banner */}
+      {isAdminPreview && (
+        <div className="fixed top-0 left-0 right-0 z-50 bg-amber-500 text-black text-xs font-semibold text-center py-2 px-4">
+          🔒 ADMIN PREVIEW — Draft content visible. Not publicly accessible.
+          <Link href={`/shop/${shop.slug}/product/${product.slug}${previewSuffix}`} className="ml-3 underline">Exit Preview</Link>
+        </div>
+      )}
+
+      <div className={`max-w-5xl mx-auto px-5 sm:px-8 pb-32 ${isAdminPreview ? 'pt-16' : 'pt-24 sm:pt-28'}`}>
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-foreground/40 mb-8 flex-wrap">
           <Link href="/shop" className="hover:text-foreground transition-colors">Collections</Link>
           <span>/</span>
-          <Link href={`/shop/${shop.slug}`} className="hover:text-foreground transition-colors">{shop.name}</Link>
+          <Link href={`/shop/${shop.slug}${previewSuffix}`} className="hover:text-foreground transition-colors">{shop.name}</Link>
           <span>/</span>
           <span className="text-foreground/60">{product.name}</span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16">
-          {/* Left: Images */}
-          <div>
+          {/* ─── LEFT: Images ─────────────────────────────── */}
+          <div className="lg:sticky lg:top-8 lg:self-start">
             {/* Main image */}
-            <div className="aspect-square rounded-2xl overflow-hidden bg-gradient-to-br from-forest-deep/30 to-dark-card border border-border mb-3">
+            <div className="aspect-square rounded-2xl overflow-hidden bg-gradient-to-br from-stone-900 to-stone-800 border border-border mb-3">
               {activeImage ? (
                 <img
                   src={activeImage}
-                  alt={product.name}
+                  alt={`${product.name} — ${productTypeLabel[product.product_type ?? 'other']}`}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -125,7 +144,7 @@ export default function ProductDetail({ shop, product, variants }: Props) {
                     key={i}
                     onClick={() => setActiveImage(img)}
                     className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-colors ${
-                      activeImage === img ? 'border-lime' : 'border-border hover:border-lime/40'
+                      activeImage === img ? 'border-foreground' : 'border-border hover:border-foreground/30'
                     }`}
                   >
                     <img src={img} alt={`${product.name} view ${i + 1}`} className="w-full h-full object-cover" />
@@ -133,31 +152,46 @@ export default function ProductDetail({ shop, product, variants }: Props) {
                 ))}
               </div>
             )}
+
+            {/* Shop attribution */}
+            <div className="mt-5 flex items-center gap-2 text-xs text-foreground/35">
+              <span>From</span>
+              <Link href={`/shop/${shop.slug}${previewSuffix}`} className="font-medium text-foreground/50 hover:text-foreground transition-colors">
+                {shop.name}
+              </Link>
+              {shop.location && <><span>·</span><span>{shop.location}</span></>}
+            </div>
           </div>
 
-          {/* Right: Product info */}
+          {/* ─── RIGHT: Product info ───────────────────────── */}
           <div className="flex flex-col">
-            {/* Type badge */}
-            <div className="flex items-center gap-2 mb-3 flex-wrap">
+            {/* Badges */}
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
               <span className="text-xs font-medium text-foreground/50 border border-border rounded-full px-3 py-1">
                 {productTypeLabel[product.product_type ?? 'other']}
               </span>
-              {product.featured && (
-                <span className="text-xs font-medium text-lime border border-lime/30 rounded-full px-3 py-1">
-                  Featured
-                </span>
-              )}
-              <span className="text-xs font-medium text-amber-400/80 border border-amber-800/40 rounded-full px-3 py-1">
+              <span className="text-xs font-medium text-amber-400/80 border border-amber-800/40 bg-amber-950/20 rounded-full px-3 py-1">
                 Made to Order
               </span>
+              {product.featured && (
+                <span className="text-xs font-medium text-foreground/60 border border-border rounded-full px-3 py-1">
+                  ★ Featured
+                </span>
+              )}
+              {!product.active && isAdminPreview && (
+                <span className="text-xs font-medium text-amber-400 border border-amber-800 bg-amber-950/30 rounded-full px-3 py-1">
+                  Draft
+                </span>
+              )}
             </div>
 
-            <h1 className="font-fraunces text-2xl sm:text-3xl md:text-4xl text-foreground font-medium leading-tight mb-4">
+            {/* Product name */}
+            <h1 className="font-fraunces text-2xl sm:text-3xl md:text-4xl text-foreground font-medium leading-tight mb-5">
               {product.name}
             </h1>
 
             {/* Price */}
-            <div className="flex items-baseline gap-3 mb-5">
+            <div className="flex items-baseline gap-3 mb-6">
               <span className="text-3xl font-bold text-foreground">
                 ₹{Number(displayPrice).toLocaleString('en-IN')}
               </span>
@@ -166,30 +200,25 @@ export default function ProductDetail({ shop, product, variants }: Props) {
                   <span className="text-lg text-foreground/35 line-through">
                     ₹{Number(compareAtPrice).toLocaleString('en-IN')}
                   </span>
-                  <span className="text-sm font-semibold text-lime bg-lime/10 border border-lime/20 rounded-full px-2 py-0.5">
-                    {Math.round((1 - displayPrice / compareAtPrice!) * 100)}% off
+                  <span className="text-xs font-semibold text-foreground/60 bg-foreground/10 border border-border rounded-full px-2.5 py-0.5">
+                    {Math.round((1 - Number(displayPrice) / Number(compareAtPrice!)) * 100)}% off
                   </span>
                 </>
               )}
             </div>
 
+            {/* Description */}
             {product.description && (
               <p className="text-sm sm:text-base text-foreground/60 leading-relaxed mb-5">
                 {product.description}
               </p>
             )}
 
-            {product.story_context && (
-              <p className="text-sm text-lime/70 italic leading-relaxed mb-5 border-l-2 border-lime/30 pl-3">
-                {product.story_context}
-              </p>
-            )}
-
             {/* Color selector */}
             {colors.length > 0 && (
               <div className="mb-5">
-                <p className="text-xs font-semibold uppercase tracking-widest text-foreground/40 mb-2">
-                  Color{selectedColor ? `: ${selectedColor}` : ''}
+                <p className="text-xs font-semibold uppercase tracking-widest text-foreground/40 mb-2.5">
+                  Colour{selectedColor ? `: ${selectedColor}` : ''}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {colors.map((color) => (
@@ -198,7 +227,8 @@ export default function ProductDetail({ shop, product, variants }: Props) {
                       onClick={() => setSelectedColor(color)}
                       className={`text-sm px-4 py-2 rounded-xl border transition-colors ${
                         selectedColor === color
-                          ? 'bg-lime text-background border-lime font-semibold' :'text-foreground/60 border-border hover:border-lime/40'
+                          ? 'bg-foreground text-background border-foreground font-semibold'
+                          : 'text-foreground/60 border-border hover:border-foreground/30'
                       }`}
                     >
                       {color}
@@ -211,7 +241,7 @@ export default function ProductDetail({ shop, product, variants }: Props) {
             {/* Size selector */}
             {sizes.length > 0 && (
               <div className="mb-6">
-                <p className="text-xs font-semibold uppercase tracking-widest text-foreground/40 mb-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-foreground/40 mb-2.5">
                   Size{selectedSize ? `: ${selectedSize}` : ''}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -227,7 +257,8 @@ export default function ProductDetail({ shop, product, variants }: Props) {
                         onClick={() => setSelectedSize(size)}
                         className={`relative text-sm px-4 py-2 rounded-xl border transition-colors ${
                           selectedSize === size
-                            ? 'bg-lime text-background border-lime font-semibold' :'text-foreground/60 border-border hover:border-lime/40'
+                            ? 'bg-foreground text-background border-foreground font-semibold'
+                            : 'text-foreground/60 border-border hover:border-foreground/30'
                         }`}
                       >
                         {size}
@@ -245,28 +276,29 @@ export default function ProductDetail({ shop, product, variants }: Props) {
 
             {/* Variant price note */}
             {selectedVariant?.price_override != null && (
-              <div className="bg-lime/5 border border-lime/20 rounded-xl px-4 py-2.5 mb-5">
-                <p className="text-xs text-lime/80">
-                  Price for {selectedVariant.variant_name}: <strong>₹{Number(selectedVariant.price_override).toLocaleString('en-IN')}</strong>
+              <div className="bg-card border border-border rounded-xl px-4 py-2.5 mb-5">
+                <p className="text-xs text-foreground/60">
+                  Price for {selectedVariant.variant_name}:{' '}
+                  <strong className="text-foreground">₹{Number(selectedVariant.price_override).toLocaleString('en-IN')}</strong>
                 </p>
               </div>
             )}
 
-            {/* Add to Cart — placeholder (cart/checkout is Step 4) */}
-            <div className="space-y-3">
+            {/* Add to Cart — placeholder */}
+            <div className="space-y-3 mb-8">
               <button
                 disabled
-                className="w-full bg-foreground/10 text-foreground/40 font-semibold text-sm py-4 rounded-2xl border border-border cursor-not-allowed"
+                className="w-full bg-foreground/8 text-foreground/30 font-semibold text-sm py-4 rounded-2xl border border-border cursor-not-allowed"
               >
                 Add to Cart — Coming in Next Step
               </button>
-              <p className="text-xs text-center text-foreground/30">
-                Cart &amp; checkout will be available soon. This product is made to order.
+              <p className="text-xs text-center text-foreground/25">
+                Cart &amp; checkout coming soon. This product is made to order.
               </p>
             </div>
 
-            {/* Made to order note */}
-            <div className="mt-6 bg-card border border-border rounded-2xl p-4">
+            {/* Made to Order info */}
+            <div className="bg-card border border-border rounded-2xl p-5 mb-6">
               <div className="flex items-start gap-3">
                 <span className="text-xl mt-0.5">🎨</span>
                 <div>
@@ -278,11 +310,47 @@ export default function ProductDetail({ shop, product, variants }: Props) {
               </div>
             </div>
 
-            {/* Shop link */}
-            <div className="mt-4">
+            {/* Story behind the design */}
+            {product.story_context && (
+              <div className="border-t border-border pt-6 mb-6">
+                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/40 mb-3 block">The Story Behind This Design</span>
+                <p className="text-sm text-foreground/60 leading-relaxed italic border-l-2 border-border pl-4">
+                  {product.story_context}
+                </p>
+              </div>
+            )}
+
+            {/* Heritage note */}
+            {product.heritage_note && (
+              <div className="border-t border-border pt-6 mb-6">
+                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/40 mb-3 block">Why This Product Exists</span>
+                <p className="text-sm text-foreground/55 leading-relaxed">
+                  {product.heritage_note}
+                </p>
+              </div>
+            )}
+
+            {/* The story behind this place */}
+            {(shop.story || shop.heritage) && (
+              <div className="border-t border-border pt-6 mb-6">
+                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/40 mb-3 block">The Story Behind This Place</span>
+                <p className="text-sm text-foreground/55 leading-relaxed line-clamp-4">
+                  {shop.story ?? shop.heritage}
+                </p>
+                <Link
+                  href={`/shop/${shop.slug}${previewSuffix}`}
+                  className="text-xs text-foreground/40 hover:text-foreground transition-colors mt-2 inline-block"
+                >
+                  Read the full story →
+                </Link>
+              </div>
+            )}
+
+            {/* Back link */}
+            <div className="border-t border-border pt-5">
               <Link
-                href={`/shop/${shop.slug}`}
-                className="text-xs text-foreground/40 hover:text-lime transition-colors"
+                href={`/shop/${shop.slug}${previewSuffix}`}
+                className="text-xs text-foreground/40 hover:text-foreground transition-colors"
               >
                 ← Back to {shop.name} collection
               </Link>

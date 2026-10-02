@@ -274,6 +274,9 @@ export default function AdminShopsPage() {
                   <button onClick={() => toggleCatalogsExpand(shop)} className="text-xs text-amber-500 hover:text-amber-300 transition-colors px-2 py-1 rounded border border-amber-800 hover:border-amber-600">
                     {shop.catalogsExpanded ? 'Catalogs ▲' : 'Catalogs ▼'}
                   </button>
+                  <a href={`/shop/${shop.slug}?preview=admin`} target="_blank" rel="noopener noreferrer" className="text-xs text-amber-500 hover:text-amber-300 transition-colors px-2 py-1 rounded border border-amber-800 hover:border-amber-600">
+                    Preview Store →
+                  </a>
                   <a href={`/shop/${shop.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs text-stone-500 hover:text-white transition-colors px-2 py-1 rounded border border-stone-700">
                     View →
                   </a>
@@ -514,7 +517,7 @@ function ProductsTable({
                       </button>
                     )}
                     {product.slug && (
-                      <a href={`/shop/${shopSlug}/product/${product.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs text-stone-500 border border-stone-700 px-2 py-0.5 rounded hover:text-white transition-colors">
+                      <a href={`/shop/${shopSlug}/product/${product.slug}?preview=admin`} target="_blank" rel="noopener noreferrer" className="text-xs text-amber-500 border border-amber-800 px-2 py-0.5 rounded hover:text-amber-300 transition-colors">
                         Preview
                       </a>
                     )}
