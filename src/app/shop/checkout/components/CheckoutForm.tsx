@@ -50,21 +50,12 @@ export default function CheckoutForm() {
     setSubmitting(true);
 
     try {
+      // Only send identifiers — server will look up real prices
       const orderItems = items.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
         shopId: item.shopId,
-        productName: item.productName,
-        productPrice: item.variant?.priceOverride ?? item.price,
-        subtotal: (item.variant?.priceOverride ?? item.price) * item.quantity,
-        variantId: item.variant?.id,
-        variantSnapshot: item.variant
-          ? {
-              variantName: item.variant.variantName,
-              size: item.variant.size,
-              color: item.variant.color,
-            }
-          : null,
+        variantId: item.variant?.id ?? undefined,
       }));
 
       const res = await fetch('/api/shop/orders', {
@@ -73,8 +64,6 @@ export default function CheckoutForm() {
         body: JSON.stringify({
           ...form,
           items: orderItems,
-          totalAmount,
-          subtotal: totalAmount,
           currency: 'INR',
         }),
       });
@@ -85,7 +74,7 @@ export default function CheckoutForm() {
       setConfirmation({
         orderReference: data.orderReference,
         items: [...items],
-        total: totalAmount,
+        total: data.total ?? totalAmount,
         address: `${form.deliveryAddress}, ${form.deliveryCity}, ${form.deliveryState} — ${form.deliveryPincode}`,
       });
       clearCart();
