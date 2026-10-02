@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from('shop_products')
-    .select('id, shop_id, catalog_id, name, slug, price, selling_price, compare_at_price, currency, product_type, product_status, active, featured, mockup_url, sort_order, display_order, created_at')
+    .select('id, shop_id, catalog_id, name, slug, price, base_price, selling_price, compare_at_price, currency, product_type, category, product_status, active, featured, mockup_url, sku, sort_order, display_order, created_at')
     .eq('shop_id', shopId);
 
   if (catalogId) {
@@ -93,16 +93,23 @@ export async function POST(request: NextRequest) {
   const body = await request.json();
   const {
     shop_id, catalog_id, name, slug, description, story_context, heritage_note,
-    price, compare_at_price, currency, product_type, product_status,
+    price, base_price, selling_price, compare_at_price, currency,
+    product_type, category, product_status,
     sku, featured, mockup_url, design_front_url, design_back_url,
     gallery_images, display_order,
   } = body;
 
   if (!shop_id || !name) return NextResponse.json({ error: 'shop_id and name are required' }, { status: 400 });
 
-  // Validate price
-  const numPrice = Number(price ?? 0);
-  if (numPrice < 0) return NextResponse.json({ error: 'Price cannot be negative' }, { status: 400 });
+  // Canonical price rule:
+  // selling_price is the authoritative selling price
+  // base_price is the original/compare price (for cost reference)
+  // price is kept in sync with selling_price for backward compatibility
+  const numSellingPrice = Number(selling_price ?? price ?? 0);
+  if (numSellingPrice < 0) return NextResponse.json({ error: 'Selling price cannot be negative' }, { status: 400 });
+
+  const numBasePrice = Number(base_price ?? numSellingPrice);
+  if (numBasePrice < 0) return NextResponse.json({ error: 'Base price cannot be negative' }, { status: 400 });
 
   const numCompareAt = compare_at_price ? Number(compare_at_price) : null;
   if (numCompareAt !== null && numCompareAt < 0) return NextResponse.json({ error: 'Compare-at price cannot be negative' }, { status: 400 });
@@ -134,6 +141,8 @@ export async function POST(request: NextRequest) {
     finalSlug = `${finalSlug}-${Date.now().toString(36)}`;
   }
 
+  const finalStatus = product_status ?? 'draft';
+
   const { data, error } = await supabase
     .from('shop_products')
     .insert({
@@ -144,16 +153,18 @@ export async function POST(request: NextRequest) {
       description: description || null,
       story_context: story_context || null,
       heritage_note: heritage_note || null,
-      price: numPrice,
-      base_price: numPrice,
-      selling_price: numPrice,
+      // Canonical price fields
+      price: numSellingPrice,          // kept in sync with selling_price
+      selling_price: numSellingPrice,  // authoritative selling price
+      base_price: numBasePrice,        // original/cost reference price
       compare_at_price: numCompareAt,
       currency: currency ?? 'INR',
       product_type: product_type ?? 'other',
-      product_status: product_status ?? 'draft',
+      category: category ?? 'other',
+      product_status: finalStatus,
       sku: sku || null,
       featured: featured ?? false,
-      active: product_status === 'active',
+      active: finalStatus === 'active',
       mockup_url: mockup_url || null,
       design_front_url: design_front_url || null,
       design_back_url: design_back_url || null,
@@ -203,6 +214,7 @@ export async function PATCH(request: NextRequest) {
         compare_at_price: original.compare_at_price,
         currency: original.currency,
         product_type: original.product_type,
+        category: original.category,
         product_status: 'draft',
         active: false,
         featured: original.featured,
@@ -242,10 +254,18 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ product: newProduct }, { status: 201 });
   }
 
-  // Validate price if being updated
-  if ('price' in updates || 'selling_price' in updates) {
-    const priceVal = Number(updates.price ?? updates.selling_price ?? 0);
-    if (priceVal < 0) return NextResponse.json({ error: 'Price cannot be negative' }, { status: 400 });
+  // Validate selling_price / price
+  if ('selling_price' in updates) {
+    const priceVal = Number(updates.selling_price);
+    if (isNaN(priceVal) || priceVal < 0) return NextResponse.json({ error: 'Selling price cannot be negative' }, { status: 400 });
+  }
+  if ('price' in updates) {
+    const priceVal = Number(updates.price);
+    if (isNaN(priceVal) || priceVal < 0) return NextResponse.json({ error: 'Price cannot be negative' }, { status: 400 });
+  }
+  if ('base_price' in updates && updates.base_price !== null) {
+    const priceVal = Number(updates.base_price);
+    if (isNaN(priceVal) || priceVal < 0) return NextResponse.json({ error: 'Base price cannot be negative' }, { status: 400 });
   }
   if ('compare_at_price' in updates && updates.compare_at_price !== null) {
     if (Number(updates.compare_at_price) < 0) return NextResponse.json({ error: 'Compare-at price cannot be negative' }, { status: 400 });
@@ -265,7 +285,7 @@ export async function PATCH(request: NextRequest) {
   const allowedFields = [
     'active', 'featured', 'price', 'base_price', 'selling_price', 'compare_at_price',
     'name', 'slug', 'description', 'story_context', 'heritage_note',
-    'display_order', 'sort_order', 'product_status', 'product_type', 'catalog_id',
+    'display_order', 'sort_order', 'product_status', 'product_type', 'category', 'catalog_id',
     'sku', 'mockup_url', 'design_front_url', 'design_back_url', 'gallery_images',
   ];
   const safeUpdates: Record<string, unknown> = {};
@@ -278,10 +298,14 @@ export async function PATCH(request: NextRequest) {
     safeUpdates.active = safeUpdates.product_status === 'active';
   }
 
-  // Keep price/selling_price/base_price in sync when price is updated
+  // Canonical price sync rule:
+  // If selling_price is updated, keep price in sync (backward compat)
+  // If only price is updated (inline editor), sync selling_price too
+  if ('selling_price' in safeUpdates && !('price' in safeUpdates)) {
+    safeUpdates.price = safeUpdates.selling_price;
+  }
   if ('price' in safeUpdates && !('selling_price' in safeUpdates)) {
     safeUpdates.selling_price = safeUpdates.price;
-    safeUpdates.base_price = safeUpdates.price;
   }
 
   const { error } = await supabase.from('shop_products').update(safeUpdates).eq('id', id);
