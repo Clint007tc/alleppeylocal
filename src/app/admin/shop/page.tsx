@@ -288,7 +288,7 @@ export default function AdminShopsPage() {
 
               {/* QR Panel */}
               {showQR === shop.id && (
-                <QRPanel shopId={shop.id} shopSlug={shop.slug} shopName={shop.name} onClose={() => setShowQR(null)} />
+                <QRPanel shopId={shop.id} shopSlug={shop.slug} shopName={shop.name} shopLocation={shop.location} onClose={() => setShowQR(null)} />
               )}
 
               {/* Catalogs Panel */}
@@ -762,10 +762,11 @@ function CatalogsPanel({
 }
 
 // ---- QR Panel ----
-function QRPanel({ shopId, shopSlug, shopName, onClose }: { shopId: string; shopSlug: string; shopName: string; onClose: () => void }) {
-  const [qrCodes, setQrCodes] = useState<Array<{ id: string; token: string; destination_url: string; active: boolean; scan_count: number; created_at: string; revoked_at?: string }>>([]);
+function QRPanel({ shopId, shopSlug, shopName, shopLocation, onClose }: { shopId: string; shopSlug: string; shopName: string; shopLocation?: string; onClose: () => void }) {
+  const [qrCodes, setQrCodes] = useState<Array<{ id: string; token: string; destination_url: string; active: boolean; scan_count: number; created_at: string; revoked_at?: string; png_url?: string; svg_url?: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [regeneratingImage, setRegeneratingImage] = useState('');
   const [copied, setCopied] = useState('');
 
   const load = useCallback(async () => {
@@ -789,6 +790,7 @@ function QRPanel({ shopId, shopSlug, shopName, onClose }: { shopId: string; shop
   };
 
   const revoke = async (id: string) => {
+    if (!confirm('Revoke this QR code? Customers who scan it will see an unavailable message.')) return;
     await fetch('/api/admin/shop/qr', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -797,13 +799,15 @@ function QRPanel({ shopId, shopSlug, shopName, onClose }: { shopId: string; shop
     await load();
   };
 
-  const regenerate = async (id: string) => {
+  const regenerateImage = async (id: string) => {
+    setRegeneratingImage(id);
     await fetch('/api/admin/shop/qr', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, action: 'regenerate' }),
+      body: JSON.stringify({ id, action: 'regenerate-image' }),
     });
     await load();
+    setRegeneratingImage('');
   };
 
   const copyLink = (url: string, id: string) => {
@@ -813,12 +817,28 @@ function QRPanel({ shopId, shopSlug, shopName, onClose }: { shopId: string; shop
     });
   };
 
-  const activeQr = qrCodes.find((q) => q.active);
+  const downloadFile = async (url: string, filename: string) => {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      window.open(url, '_blank');
+    }
+  };
+
+  const activeQr = qrCodes.find((q) => q.active && !q.revoked_at);
+  const qrImageUrl = (qr: { png_url?: string; destination_url: string }) =>
+    qr.png_url ?? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&ecc=H&data=${encodeURIComponent(qr.destination_url)}`;
 
   return (
     <div className="border-t border-stone-800 bg-stone-950 px-5 py-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-stone-400 text-xs uppercase tracking-widest">QR Codes — {shopName}</h3>
+        <h3 className="text-stone-400 text-xs uppercase tracking-widest">QR Code — {shopName}</h3>
         <button onClick={onClose} className="text-stone-600 hover:text-stone-400 text-xs">Close ✕</button>
       </div>
 
@@ -830,54 +850,111 @@ function QRPanel({ shopId, shopSlug, shopName, onClose }: { shopId: string; shop
             <div className="mb-3">
               <p className="text-stone-500 text-xs mb-2">No active QR code. Generate one to link customers directly to this shop.</p>
               <button onClick={generate} disabled={generating} className="bg-amber-700 hover:bg-amber-600 text-white text-xs px-4 py-2 rounded-lg transition-colors disabled:opacity-60">
-                {generating ? 'Generating…' : 'Generate QR Code'}
+                {generating ? 'Generating QR…' : 'Generate QR Code'}
               </button>
             </div>
           )}
 
           {qrCodes.map((qr) => (
-            <div key={qr.id} className={`border rounded-lg px-4 py-3 mb-2 ${qr.active ? 'border-amber-800 bg-amber-950/20' : 'border-stone-800 opacity-50'}`}>
-              <div className="flex items-start justify-between gap-3">
+            <div key={qr.id} className={`border rounded-xl px-4 py-4 mb-2 ${qr.active && !qr.revoked_at ? 'border-amber-800 bg-amber-950/20' : 'border-stone-800 opacity-50'}`}>
+              {/* Header row */}
+              <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`text-xs font-medium ${qr.active ? 'text-amber-400' : 'text-stone-500'}`}>
-                      {qr.active ? '● Active' : '○ Revoked'}
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                    <span className={`text-xs font-medium ${qr.active && !qr.revoked_at ? 'text-amber-400' : 'text-stone-500'}`}>
+                      {qr.active && !qr.revoked_at ? '● Active' : '○ Revoked'}
                     </span>
+                    <span className="text-stone-500 text-xs font-mono">{qr.token}</span>
                     <span className="text-stone-600 text-xs">Scans: {qr.scan_count}</span>
                   </div>
                   <p className="text-stone-400 text-xs font-mono truncate">{qr.destination_url}</p>
                 </div>
-                {qr.active && (
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <button onClick={() => copyLink(qr.destination_url, qr.id)} className="text-xs text-stone-400 border border-stone-700 px-2 py-1 rounded hover:text-white transition-colors">
-                      {copied === qr.id ? '✓ Copied' : 'Copy Link'}
-                    </button>
-                    <button onClick={() => regenerate(qr.id)} className="text-xs text-stone-400 border border-stone-700 px-2 py-1 rounded hover:text-amber-400 transition-colors">
-                      Regenerate
-                    </button>
-                    <button onClick={() => revoke(qr.id)} className="text-xs text-red-400 border border-red-900 px-2 py-1 rounded hover:bg-red-950/30 transition-colors">
-                      Revoke
-                    </button>
-                  </div>
-                )}
               </div>
-              {qr.active && (
-                <div className="mt-2 bg-white rounded-lg p-2 inline-block">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(qr.destination_url)}`}
-                    alt={`QR code for ${shopName}`}
-                    width={120}
-                    height={120}
-                  />
+
+              {/* QR image + actions for active QR */}
+              {qr.active && !qr.revoked_at && (
+                <div className="flex flex-col sm:flex-row gap-4 items-start">
+                  {/* QR image */}
+                  <div className="bg-white rounded-xl p-3 flex-shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrImageUrl(qr)}
+                      alt={`QR code for ${shopName}`}
+                      width={140}
+                      height={140}
+                      className="block"
+                    />
+                  </div>
+
+                  {/* Action buttons */}
+                  <div className="flex flex-col gap-1.5 flex-1">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        onClick={() => copyLink(qr.destination_url, qr.id)}
+                        className="text-xs text-stone-400 border border-stone-700 px-2.5 py-1.5 rounded-lg hover:text-white transition-colors"
+                      >
+                        {copied === qr.id ? '✓ Copied' : '🔗 Copy URL'}
+                      </button>
+                      <a
+                        href={`/shop/${shopSlug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-amber-400 border border-amber-800 px-2.5 py-1.5 rounded-lg hover:bg-amber-950/30 transition-colors"
+                      >
+                        ↗ Open Store
+                      </a>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {qr.png_url && (
+                        <button
+                          onClick={() => downloadFile(qr.png_url!, `${shopSlug}-qr.png`)}
+                          className="text-xs text-stone-400 border border-stone-700 px-2.5 py-1.5 rounded-lg hover:text-white transition-colors"
+                        >
+                          ↓ PNG
+                        </button>
+                      )}
+                      {qr.svg_url && (
+                        <button
+                          onClick={() => downloadFile(qr.svg_url!, `${shopSlug}-qr.svg`)}
+                          className="text-xs text-stone-400 border border-stone-700 px-2.5 py-1.5 rounded-lg hover:text-white transition-colors"
+                        >
+                          ↓ SVG
+                        </button>
+                      )}
+                      <a
+                        href={`/admin/shop/qr-card?shopId=${shopId}&shopName=${encodeURIComponent(shopName)}&shopLocation=${encodeURIComponent(shopLocation ?? 'Alleppey')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-stone-400 border border-stone-700 px-2.5 py-1.5 rounded-lg hover:text-white transition-colors"
+                      >
+                        🖨 Print Card
+                      </a>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      <button
+                        onClick={() => regenerateImage(qr.id)}
+                        disabled={regeneratingImage === qr.id}
+                        className="text-xs text-stone-500 border border-stone-700 px-2.5 py-1.5 rounded-lg hover:text-amber-400 transition-colors disabled:opacity-50"
+                      >
+                        {regeneratingImage === qr.id ? 'Regenerating…' : '↺ Regenerate Image'}
+                      </button>
+                      <button
+                        onClick={() => revoke(qr.id)}
+                        className="text-xs text-red-400 border border-red-900 px-2.5 py-1.5 rounded-lg hover:bg-red-950/30 transition-colors"
+                      >
+                        Revoke
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
           ))}
 
           {activeQr && (
-            <button onClick={generate} disabled={generating} className="text-xs text-stone-500 border border-stone-700 px-3 py-1.5 rounded hover:text-white transition-colors mt-1">
-              {generating ? 'Generating…' : '+ New QR Code'}
-            </button>
+            <p className="text-stone-600 text-xs mt-2">
+              This shop has one active QR. Revoke it first to generate a new one.
+            </p>
           )}
         </>
       )}

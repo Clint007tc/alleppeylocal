@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import QRCode from 'qrcode';
+import { randomBytes } from 'crypto';
+
+const PRODUCTION_URL = 'https://www.hiddenroadtours.com';
 
 async function verifyAdmin() {
   const supabase = await createClient();
@@ -10,12 +14,59 @@ async function verifyAdmin() {
 }
 
 function generateToken(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let token = '';
-  for (let i = 0; i < 12; i++) {
-    token += chars[Math.floor(Math.random() * chars.length)];
+  // Cryptographically secure token: HRQ-XXXXXXXXXX (10 uppercase alphanumeric chars)
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0, 1 to avoid confusion
+  const bytes = randomBytes(10);
+  let suffix = '';
+  for (let i = 0; i < 10; i++) {
+    suffix += chars[bytes[i] % chars.length];
   }
-  return token;
+  return `HRQ-${suffix}`;
+}
+
+async function generateQRImages(destinationUrl: string): Promise<{ pngBuffer: Buffer; svgString: string }> {
+  const options = {
+    errorCorrectionLevel: 'H' as const,
+    margin: 2,
+    width: 400,
+    color: { dark: '#000000', light: '#ffffff' },
+  };
+
+  const pngBuffer = await QRCode.toBuffer(destinationUrl, options);
+  const svgString = await QRCode.toString(destinationUrl, { ...options, type: 'svg' });
+
+  return { pngBuffer, svgString };
+}
+
+async function uploadQRImages(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  shopId: string,
+  pngBuffer: Buffer,
+  svgString: string
+): Promise<{ pngUrl: string | null; svgUrl: string | null }> {
+  const pngPath = `${shopId}/primary.png`;
+  const svgPath = `${shopId}/primary.svg`;
+
+  const { error: pngError } = await supabase.storage
+    .from('qr-assets')
+    .upload(pngPath, pngBuffer, { contentType: 'image/png', upsert: true });
+
+  const { error: svgError } = await supabase.storage
+    .from('qr-assets')
+    .upload(svgPath, Buffer.from(svgString, 'utf-8'), { contentType: 'image/svg+xml', upsert: true });
+
+  if (pngError || svgError) {
+    console.error('QR upload errors:', pngError, svgError);
+    return { pngUrl: null, svgUrl: null };
+  }
+
+  const { data: pngPublic } = supabase.storage.from('qr-assets').getPublicUrl(pngPath);
+  const { data: svgPublic } = supabase.storage.from('qr-assets').getPublicUrl(svgPath);
+
+  return {
+    pngUrl: pngPublic?.publicUrl ?? null,
+    svgUrl: svgPublic?.publicUrl ?? null,
+  };
 }
 
 export async function GET(request: NextRequest) {
@@ -29,7 +80,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase
     .from('shop_qr_codes')
-    .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at')
+    .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
     .eq('shop_id', shopId)
     .order('created_at', { ascending: false });
 
@@ -46,9 +97,39 @@ export async function POST(request: NextRequest) {
 
   if (!shopId || !shopSlug) return NextResponse.json({ error: 'shopId and shopSlug are required' }, { status: 400 });
 
-  const appUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://alleppeylo7283.builtwithrocket.new';
+  // Check if an active primary QR already exists — return it instead of creating a duplicate
+  const { data: existing } = await supabase
+    .from('shop_qr_codes')
+    .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
+    .eq('shop_id', shopId)
+    .eq('active', true)
+    .is('revoked_at', null)
+    .maybeSingle();
+
+  if (existing) {
+    return NextResponse.json({ qrCode: existing, existed: true });
+  }
+
+  // Generate cryptographically secure token with collision retry
+  const destinationUrl = `${PRODUCTION_URL}/shop/${shopSlug}`;
   let token = generateToken();
-  const destinationUrl = `${appUrl}/shop/${shopSlug}`;
+  let attempts = 0;
+
+  while (attempts < 5) {
+    const { data: tokenCheck } = await supabase
+      .from('shop_qr_codes')
+      .select('id')
+      .eq('token', token)
+      .maybeSingle();
+
+    if (!tokenCheck) break; // token is unique
+    token = generateToken();
+    attempts++;
+  }
+
+  // Generate QR images server-side
+  const { pngBuffer, svgString } = await generateQRImages(destinationUrl);
+  const { pngUrl, svgUrl } = await uploadQRImages(supabase, shopId, pngBuffer, svgString);
 
   const { data, error } = await supabase
     .from('shop_qr_codes')
@@ -58,8 +139,10 @@ export async function POST(request: NextRequest) {
       destination_url: destinationUrl,
       active: true,
       scan_count: 0,
+      png_url: pngUrl,
+      svg_url: svgUrl,
     })
-    .select('id, token, destination_url, active, created_at')
+    .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -84,8 +167,32 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true });
   }
 
+  if (action === 'regenerate-image') {
+    // Regenerate PNG/SVG only — token and destination_url do NOT change
+    const { data: existing } = await supabase
+      .from('shop_qr_codes')
+      .select('shop_id, destination_url, token')
+      .eq('id', id)
+      .single();
+
+    if (!existing) return NextResponse.json({ error: 'QR not found' }, { status: 404 });
+
+    const { pngBuffer, svgString } = await generateQRImages(existing.destination_url);
+    const { pngUrl, svgUrl } = await uploadQRImages(supabase, existing.shop_id, pngBuffer, svgString);
+
+    const { data: updated, error: updateError } = await supabase
+      .from('shop_qr_codes')
+      .update({ png_url: pngUrl, svg_url: svgUrl })
+      .eq('id', id)
+      .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
+      .single();
+
+    if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
+    return NextResponse.json({ qrCode: updated });
+  }
+
   if (action === 'regenerate') {
-    // Revoke old, create new
+    // Legacy: revoke old, create new (token changes) — kept for backward compat
     const { data: existing } = await supabase
       .from('shop_qr_codes')
       .select('shop_id, destination_url')
@@ -100,6 +207,9 @@ export async function PATCH(request: NextRequest) {
       .eq('id', id);
 
     const newToken = generateToken();
+    const { pngBuffer, svgString } = await generateQRImages(existing.destination_url);
+    const { pngUrl, svgUrl } = await uploadQRImages(supabase, existing.shop_id, pngBuffer, svgString);
+
     const { data: newQr, error: createError } = await supabase
       .from('shop_qr_codes')
       .insert({
@@ -108,8 +218,10 @@ export async function PATCH(request: NextRequest) {
         destination_url: existing.destination_url,
         active: true,
         scan_count: 0,
+        png_url: pngUrl,
+        svg_url: svgUrl,
       })
-      .select('id, token, destination_url, active, created_at')
+      .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
       .single();
 
     if (createError) return NextResponse.json({ error: createError.message }, { status: 500 });

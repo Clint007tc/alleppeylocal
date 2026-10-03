@@ -47,7 +47,7 @@ export default async function ShopPage() {
               <span className="w-1 h-1 rounded-full bg-foreground/20" />
               <span className="text-xs text-foreground/40 uppercase tracking-widest">Cash on Delivery</span>
               <span className="w-1 h-1 rounded-full bg-foreground/20" />
-              <span className="text-xs text-foreground/40 uppercase tracking-widest">Ships across India</span>
+              <span className="text-xs text-foreground/40 uppercase tracking-widest">Same-Day Delivery</span>
             </div>
           </div>
         </div>
