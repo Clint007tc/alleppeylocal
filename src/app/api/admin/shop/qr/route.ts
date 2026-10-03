@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
   if (!ok) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await request.json();
-  const { shopId, shopSlug } = body;
+  const { shopId, shopSlug, token: providedToken, destinationUrl: providedDestinationUrl } = body;
 
   if (!shopId || !shopSlug) return NextResponse.json({ error: 'shopId and shopSlug are required' }, { status: 400 });
 
@@ -110,21 +110,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ qrCode: existing, existed: true });
   }
 
-  // Generate cryptographically secure token with collision retry
-  const destinationUrl = `${PRODUCTION_URL}/shop/${shopSlug}`;
-  let token = generateToken();
-  let attempts = 0;
+  // Use provided token (from client) or generate a new one
+  const destinationUrl = providedDestinationUrl ?? `${PRODUCTION_URL}/shop/${shopSlug}`;
+  let token = providedToken ?? generateToken();
 
-  while (attempts < 5) {
-    const { data: tokenCheck } = await supabase
-      .from('shop_qr_codes')
-      .select('id')
-      .eq('token', token)
-      .maybeSingle();
-
-    if (!tokenCheck) break; // token is unique
-    token = generateToken();
-    attempts++;
+  if (!providedToken) {
+    // Only do collision check if we generated the token ourselves
+    let attempts = 0;
+    while (attempts < 5) {
+      const { data: tokenCheck } = await supabase
+        .from('shop_qr_codes')
+        .select('id')
+        .eq('token', token)
+        .maybeSingle();
+      if (!tokenCheck) break;
+      token = generateToken();
+      attempts++;
+    }
   }
 
   // QR image encodes the /qr/{token} redirect URL — preserves scan-count tracking

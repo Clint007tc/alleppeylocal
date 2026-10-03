@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 
 interface Shop {
@@ -791,36 +791,186 @@ function QRPanel({ shopId, shopSlug, shopName, shopLocation, onClose }: { shopId
   const [regenerating, setRegenerating] = useState(false);
   const [copied, setCopied] = useState('');
   const [genError, setGenError] = useState('');
+  // Client-side generated QR data URL (for immediate display + download)
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [qrSvgString, setQrSvgString] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Generate QR image client-side using the qrcode library
+  const generateQrImage = useCallback(async (qrUrl: string) => {
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const options = {
+        errorCorrectionLevel: 'H' as const,
+        margin: 2,
+        width: 400,
+        color: { dark: '#000000', light: '#ffffff' },
+      };
+      const dataUrl = await QRCode.toDataURL(qrUrl, options);
+      const svgStr = await QRCode.toString(qrUrl, { ...options, type: 'svg' });
+      setQrDataUrl(dataUrl);
+      setQrSvgString(svgStr);
+      return { dataUrl, svgStr };
+    } catch (err) {
+      console.error('QR image generation error:', err);
+      return null;
+    }
+  }, []);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/admin/shop/qr?shopId=${shopId}`);
-    const data = await res.json();
-    const codes: QRRecord[] = data?.qrCodes ?? [];
-    const found = codes.find((q) => q.active && !q.revoked_at) ?? null;
-    setActiveQr(found);
-  }, [shopId]);
+    try {
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('shop_qr_codes')
+        .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
+        .eq('shop_id', shopId)
+        .eq('active', true)
+        .is('revoked_at', null)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        console.error('QR load error:', error.message);
+        setActiveQr(null);
+        return;
+      }
+      setActiveQr(data ?? null);
+      // If QR exists, generate client-side image immediately
+      if (data) {
+        const qrUrl = `${PRODUCTION_URL}/qr/${data.token}`;
+        await generateQrImage(qrUrl);
+      }
+    } catch (err) {
+      console.error('QR load exception:', err);
+      setActiveQr(null);
+    }
+  }, [shopId, generateQrImage]);
 
   useEffect(() => { load(); }, [load]);
 
-  // One-click generate: handles everything server-side
+  // Generate a cryptographically secure token client-side
+  const generateToken = (): string => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const arr = new Uint8Array(10);
+    crypto.getRandomValues(arr);
+    let suffix = '';
+    for (let i = 0; i < 10; i++) {
+      suffix += chars[arr[i] % chars.length];
+    }
+    return `HRQ-${suffix}`;
+  };
+
+  // One-click generate: uses browser Supabase client directly
+  // RLS enforces admin-only via JWT app_metadata.role = 'admin'
   const generate = async () => {
     setGenerating(true);
     setGenError('');
     try {
-      const res = await fetch('/api/admin/shop/qr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shopId, shopSlug }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const reason = res.status === 401 ? 'admin session expired' : res.status === 403 ? 'not authorized' : (data.error ?? 'server error');
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+
+      // Verify admin session
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        setGenError('Unable to generate QR — admin session expired. Please log in again.');
+        return;
+      }
+      const meta = user.app_metadata as Record<string, string> | undefined;
+      if (meta?.role !== 'admin') {
+        setGenError('Unable to generate QR — not authorized.');
+        return;
+      }
+
+      // Check if active QR already exists
+      const { data: existing } = await supabase
+        .from('shop_qr_codes')
+        .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
+        .eq('shop_id', shopId)
+        .eq('active', true)
+        .is('revoked_at', null)
+        .maybeSingle();
+
+      if (existing) {
+        setActiveQr(existing);
+        const qrUrl = `${PRODUCTION_URL}/qr/${existing.token}`;
+        await generateQrImage(qrUrl);
+        return;
+      }
+
+      // Generate token with collision check
+      let token = generateToken();
+      for (let i = 0; i < 5; i++) {
+        const { data: tokenCheck } = await supabase
+          .from('shop_qr_codes')
+          .select('id')
+          .eq('token', token)
+          .maybeSingle();
+        if (!tokenCheck) break;
+        token = generateToken();
+      }
+
+      const destinationUrl = `${PRODUCTION_URL}/shop/${shopSlug}`;
+      const qrRedirectUrl = `${PRODUCTION_URL}/qr/${token}`;
+
+      // Generate QR image client-side first
+      const imgResult = await generateQrImage(qrRedirectUrl);
+
+      // Try to upload to storage via server API (non-blocking — failure is OK)
+      let pngUrl: string | null = null;
+      let svgUrl: string | null = null;
+      try {
+        const uploadRes = await fetch('/api/admin/shop/qr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shopId, shopSlug, token, destinationUrl }),
+        });
+        if (uploadRes.ok) {
+          const uploadData = await uploadRes.json();
+          pngUrl = uploadData.qrCode?.png_url ?? null;
+          svgUrl = uploadData.qrCode?.svg_url ?? null;
+          // If server already created the record, use it
+          if (uploadData.qrCode) {
+            setActiveQr(uploadData.qrCode);
+            return;
+          }
+        }
+      } catch {
+        // Storage upload failed — continue with client-side only
+      }
+
+      // Insert QR record directly via browser client (RLS enforces admin)
+      const { data: newQr, error: insertError } = await supabase
+        .from('shop_qr_codes')
+        .insert({
+          shop_id: shopId,
+          token,
+          destination_url: destinationUrl,
+          active: true,
+          scan_count: 0,
+          png_url: pngUrl,
+          svg_url: svgUrl,
+        })
+        .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
+        .single();
+
+      if (insertError) {
+        const reason = insertError.message.includes('permission denied')
+          ? 'permission denied — ensure admin RLS migration has been applied'
+          : insertError.message;
         setGenError(`Unable to generate QR — ${reason}.`);
         return;
       }
-      setActiveQr(data.qrCode);
-    } catch {
-      setGenError('Unable to generate QR — network error.');
+
+      setActiveQr(newQr);
+      // Ensure QR image is generated if not already done
+      if (!imgResult) {
+        await generateQrImage(qrRedirectUrl);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'unknown error';
+      setGenError(`Unable to generate QR — ${msg}.`);
     } finally {
       setGenerating(false);
     }
@@ -830,13 +980,19 @@ function QRPanel({ shopId, shopSlug, shopName, shopLocation, onClose }: { shopId
     if (!activeQr) return;
     if (!confirm('Revoke this QR code? Customers who scan it will see an unavailable message.')) return;
     setRevoking(true);
-    await fetch('/api/admin/shop/qr', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: activeQr.id, action: 'revoke' }),
-    });
-    setActiveQr(null);
-    setRevoking(false);
+    try {
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+      await supabase
+        .from('shop_qr_codes')
+        .update({ active: false, revoked_at: new Date().toISOString() })
+        .eq('id', activeQr.id);
+      setActiveQr(null);
+      setQrDataUrl(null);
+      setQrSvgString(null);
+    } finally {
+      setRevoking(false);
+    }
   };
 
   const regenerateQr = async () => {
@@ -845,19 +1001,44 @@ function QRPanel({ shopId, shopSlug, shopName, shopLocation, onClose }: { shopId
     setRegenerating(true);
     setGenError('');
     try {
-      const res = await fetch('/api/admin/shop/qr', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: activeQr.id, action: 'regenerate' }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setGenError(`Unable to regenerate QR — ${data.error ?? 'server error'}.`);
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+
+      // Revoke old
+      await supabase
+        .from('shop_qr_codes')
+        .update({ active: false, revoked_at: new Date().toISOString() })
+        .eq('id', activeQr.id);
+
+      const newToken = generateToken();
+      const destinationUrl = activeQr.destination_url;
+      const qrRedirectUrl = `${PRODUCTION_URL}/qr/${newToken}`;
+
+      // Generate new QR image client-side
+      await generateQrImage(qrRedirectUrl);
+
+      // Insert new record
+      const { data: newQr, error: insertError } = await supabase
+        .from('shop_qr_codes')
+        .insert({
+          shop_id: shopId,
+          token: newToken,
+          destination_url: destinationUrl,
+          active: true,
+          scan_count: 0,
+          png_url: null,
+          svg_url: null,
+        })
+        .select('id, shop_id, token, destination_url, active, scan_count, created_at, revoked_at, png_url, svg_url')
+        .single();
+
+      if (insertError) {
+        setGenError(`Unable to regenerate QR — ${insertError.message}.`);
         return;
       }
-      setActiveQr(data.qrCode);
-    } catch {
-      setGenError('Unable to regenerate QR — network error.');
+      setActiveQr(newQr);
+    } catch (err) {
+      setGenError(`Unable to regenerate QR — ${err instanceof Error ? err.message : 'error'}.`);
     } finally {
       setRegenerating(false);
     }
@@ -872,28 +1053,55 @@ function QRPanel({ shopId, shopSlug, shopName, shopLocation, onClose }: { shopId
     });
   };
 
-  const downloadFile = async (url: string, filename: string) => {
-    try {
-      const res = await fetch(url);
-      const blob = await res.blob();
+  // Download PNG from client-side generated data URL
+  const downloadPng = () => {
+    const src = qrDataUrl ?? activeQr?.png_url;
+    if (!src) return;
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = `hidden-road-${shopSlug}-qr.png`;
+    a.click();
+  };
+
+  // Download SVG from client-side generated SVG string
+  const downloadSvg = () => {
+    if (qrSvgString) {
+      const blob = new Blob([qrSvgString], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
+      a.href = url;
+      a.download = `hidden-road-${shopSlug}-qr.svg`;
       a.click();
-      URL.revokeObjectURL(a.href);
-    } catch {
-      window.open(url, '_blank');
+      URL.revokeObjectURL(url);
+      return;
+    }
+    if (activeQr?.svg_url) {
+      fetch(activeQr.svg_url)
+        .then((r) => r.blob())
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `hidden-road-${shopSlug}-qr.svg`;
+          a.click();
+          URL.revokeObjectURL(url);
+        })
+        .catch(() => window.open(activeQr.svg_url!, '_blank'));
     }
   };
 
+  // QR image source: prefer client-side generated, fall back to storage URL, then external API
   const qrImageSrc = activeQr
-    ? (activeQr.png_url ?? `https://api.qrserver.com/v1/create-qr-code/?size=300x300&ecc=H&data=${encodeURIComponent(`${PRODUCTION_URL}/qr/${activeQr.token}`)}`)
+    ? (qrDataUrl ?? activeQr.png_url ?? `https://api.qrserver.com/v1/create-qr-code/?size=300x300&ecc=H&data=${encodeURIComponent(`${PRODUCTION_URL}/qr/${activeQr.token}`)}`)
     : null;
 
+  const hasPng = !!(qrDataUrl ?? activeQr?.png_url);
+  const hasSvg = !!(qrSvgString ?? activeQr?.svg_url);
   const isLoading = activeQr === undefined;
 
   return (
     <div className="border-t border-stone-800 bg-stone-950 px-5 py-5">
+      <canvas ref={canvasRef} style={{ display: 'none' }} />
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-stone-300 text-sm font-medium">QR Code</h3>
         <button onClick={onClose} className="text-stone-600 hover:text-stone-400 text-xs">✕ Close</button>
@@ -975,20 +1183,20 @@ function QRPanel({ shopId, shopSlug, shopName, shopLocation, onClose }: { shopId
 
             {/* Primary actions */}
             <div className="flex flex-wrap gap-1.5 mb-2">
-              {activeQr.png_url && (
+              {hasPng && (
                 <button
-                  onClick={() => downloadFile(activeQr.png_url!, `${shopSlug}-qr.png`)}
+                  onClick={downloadPng}
                   className="text-xs text-stone-300 border border-stone-700 px-3 py-1.5 rounded-lg hover:text-white hover:border-stone-500 transition-colors"
                 >
-                  ↓ PNG
+                  ↓ Download PNG
                 </button>
               )}
-              {activeQr.svg_url && (
+              {hasSvg && (
                 <button
-                  onClick={() => downloadFile(activeQr.svg_url!, `${shopSlug}-qr.svg`)}
+                  onClick={downloadSvg}
                   className="text-xs text-stone-300 border border-stone-700 px-3 py-1.5 rounded-lg hover:text-white hover:border-stone-500 transition-colors"
                 >
-                  ↓ SVG
+                  ↓ Download SVG
                 </button>
               )}
               <button
