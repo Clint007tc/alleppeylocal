@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { Fragment, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 
 interface OrderEvent {
@@ -137,12 +137,12 @@ export default function AdminShopOrdersPage() {
       {/* POD Workflow Banner */}
       <div className="bg-stone-900 border border-stone-800 rounded-xl px-4 py-3 mb-5 flex items-center gap-2 overflow-x-auto">
         {POD_STATUSES.slice(0, 6).map((s, i) => (
-          <React.Fragment key={s}>
+          <Fragment key={s}>
             <span className={`text-xs font-medium whitespace-nowrap ${statusColors[s]?.split(' ')[0] ?? 'text-stone-400'}`}>
               {statusIcons[s]} {s.charAt(0).toUpperCase() + s.slice(1)}
             </span>
             {i < 5 && <span className="text-stone-700 text-xs">→</span>}
-          </React.Fragment>
+          </Fragment>
         ))}
       </div>
 
