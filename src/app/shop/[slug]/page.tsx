@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export default async function ShopStorefrontPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -46,9 +46,15 @@ export default async function ShopStorefrontPage({ params, searchParams }: Props
 
   let shopQuery = supabase.from('shops').select('*').eq('slug', slug);
   if (!isAdminPreview) shopQuery = shopQuery.eq('active', true);
-  const { data: shop } = await shopQuery.single();
+  const { data: shopRaw } = await shopQuery.single();
 
-  if (!shop) notFound();
+  if (!shopRaw) notFound();
+
+  // Sanitize shop data: ensure jsonb fields are arrays, not undefined/null
+  const shop = {
+    ...shopRaw,
+    photos: Array.isArray(shopRaw.photos) ? shopRaw.photos : [],
+  };
 
   // Fetch catalogs
   let catalogQuery = supabase
