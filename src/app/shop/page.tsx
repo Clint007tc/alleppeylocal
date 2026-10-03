@@ -18,7 +18,11 @@ export const revalidate = 60;
 
 export default async function ShopPage() {
   const supabase = await createClient();
-  const { data: shops } = await supabase?.from('shops')?.select('id, name, slug, short_description, tagline, story, location, founded_year, cover_image_url, image_url, featured, linked_experience_slug')?.eq('active', true)?.order('featured', { ascending: false })?.order('created_at', { ascending: true });
+  const { data: shops, error: shopsError } = await supabase?.from('shops')?.select('id, name, slug, short_description, tagline, story, location, founded_year, cover_image_url, image_url, featured, linked_experience_slug')?.eq('active', true)?.order('featured', { ascending: false })?.order('created_at', { ascending: true });
+
+  if (shopsError) {
+    console.error('[shop/page] shops query error:', shopsError);
+  }
 
   return (
     <>
