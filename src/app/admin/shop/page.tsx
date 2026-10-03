@@ -109,12 +109,20 @@ export default function AdminShopsPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/shop/shops');
-      if (!res.ok) throw new Error('Failed to load shops');
-      const data = await res.json();
-      setShops(data?.shops ?? []);
-    } catch {
-      setError('Unable to load shops.');
+      // Use the browser Supabase client directly — avoids the unreliable
+      // x-sb-token → middleware → server cookie bridge in iframe environments.
+      // The authenticated admin session is available directly in the browser client.
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+      const { data: shops, error: sbError } = await supabase
+        .from('shops')
+        .select('id, name, slug, short_description, tagline, location, owner_name, active, featured, created_at')
+        .order('featured', { ascending: false })
+        .order('created_at', { ascending: true });
+      if (sbError) throw new Error(sbError.message);
+      setShops(shops ?? []);
+    } catch (err) {
+      setError('Unable to load shops. ' + (err instanceof Error ? err.message : ''));
     } finally {
       setLoading(false);
     }

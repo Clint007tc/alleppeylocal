@@ -75,13 +75,22 @@ export default function AdminShopOrdersPage() {
 
   const load = useCallback(async () => {
     try {
-      const url = statusFilter === 'all' ? '/api/admin/shop/orders' : `/api/admin/shop/orders?status=${statusFilter}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Failed to load orders');
-      const data = await res.json();
-      setOrders(data?.orders ?? []);
-    } catch {
-      setError('Unable to load orders.');
+      // Use the browser Supabase client directly — avoids the unreliable
+      // x-sb-token → middleware → server cookie bridge in iframe environments.
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+      let query = supabase
+        .from('shop_orders')
+        .select('id, order_reference, customer_name, customer_email, customer_phone, delivery_address, delivery_city, delivery_state, delivery_pincode, delivery_notes, status, pod_status, total_amount, currency, payment_method, payment_status, admin_notes, created_at')
+        .order('created_at', { ascending: false });
+      if (statusFilter && statusFilter !== 'all') {
+        query = query.eq('pod_status', statusFilter);
+      }
+      const { data: orders, error: sbError } = await query;
+      if (sbError) throw new Error(sbError.message);
+      setOrders(orders ?? []);
+    } catch (err) {
+      setError('Unable to load orders. ' + (err instanceof Error ? err.message : ''));
     } finally {
       setLoading(false);
     }
@@ -90,9 +99,27 @@ export default function AdminShopOrdersPage() {
   useEffect(() => { load(); }, [load]);
 
   const loadDetails = async (orderId: string) => {
-    const res = await fetch(`/api/admin/shop/orders?orderId=${orderId}`);
-    const data = await res.json();
-    setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, items: data?.items ?? [], events: data?.events ?? [], expanded: true } : o));
+    try {
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+      const [itemsResult, eventsResult] = await Promise.all([
+        supabase
+          .from('shop_order_items')
+          .select('id, product_name, product_price, quantity, subtotal, line_total, shop_id, variant_snapshot')
+          .eq('order_id', orderId)
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('shop_order_events')
+          .select('id, event_type, from_status, to_status, notes, created_by, created_at')
+          .eq('order_id', orderId)
+          .order('created_at', { ascending: true }),
+      ]);
+      const items = itemsResult.data;
+      const events = eventsResult.data;
+      setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, items: items ?? [], events: events ?? [], expanded: true } : o));
+    } catch {
+      setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, items: [], events: [], expanded: true } : o));
+    }
   };
 
   const toggleExpand = (order: Order) => {
