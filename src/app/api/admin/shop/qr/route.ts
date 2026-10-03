@@ -24,7 +24,7 @@ function generateToken(): string {
   return `HRQ-${suffix}`;
 }
 
-async function generateQRImages(destinationUrl: string): Promise<{ pngBuffer: Buffer; svgString: string }> {
+async function generateQRImages(qrUrl: string): Promise<{ pngBuffer: Buffer; svgString: string }> {
   const options = {
     errorCorrectionLevel: 'H' as const,
     margin: 2,
@@ -32,8 +32,8 @@ async function generateQRImages(destinationUrl: string): Promise<{ pngBuffer: Bu
     color: { dark: '#000000', light: '#ffffff' },
   };
 
-  const pngBuffer = await QRCode.toBuffer(destinationUrl, options);
-  const svgString = await QRCode.toString(destinationUrl, { ...options, type: 'svg' });
+  const pngBuffer = await QRCode.toBuffer(qrUrl, options);
+  const svgString = await QRCode.toString(qrUrl, { ...options, type: 'svg' });
 
   return { pngBuffer, svgString };
 }
@@ -127,8 +127,9 @@ export async function POST(request: NextRequest) {
     attempts++;
   }
 
-  // Generate QR images server-side
-  const { pngBuffer, svgString } = await generateQRImages(destinationUrl);
+  // QR image encodes the /qr/{token} redirect URL — preserves scan-count tracking
+  const qrRedirectUrl = `${PRODUCTION_URL}/qr/${token}`;
+  const { pngBuffer, svgString } = await generateQRImages(qrRedirectUrl);
   const { pngUrl, svgUrl } = await uploadQRImages(supabase, shopId, pngBuffer, svgString);
 
   const { data, error } = await supabase
@@ -177,7 +178,9 @@ export async function PATCH(request: NextRequest) {
 
     if (!existing) return NextResponse.json({ error: 'QR not found' }, { status: 404 });
 
-    const { pngBuffer, svgString } = await generateQRImages(existing.destination_url);
+    // Re-encode the /qr/{token} redirect URL
+    const qrRedirectUrl = `${PRODUCTION_URL}/qr/${existing.token}`;
+    const { pngBuffer, svgString } = await generateQRImages(qrRedirectUrl);
     const { pngUrl, svgUrl } = await uploadQRImages(supabase, existing.shop_id, pngBuffer, svgString);
 
     const { data: updated, error: updateError } = await supabase
@@ -192,7 +195,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (action === 'regenerate') {
-    // Legacy: revoke old, create new (token changes) — kept for backward compat
+    // Revoke old, create new (token changes)
     const { data: existing } = await supabase
       .from('shop_qr_codes')
       .select('shop_id, destination_url')
@@ -207,7 +210,9 @@ export async function PATCH(request: NextRequest) {
       .eq('id', id);
 
     const newToken = generateToken();
-    const { pngBuffer, svgString } = await generateQRImages(existing.destination_url);
+    // New QR encodes the new /qr/{newToken} redirect URL
+    const qrRedirectUrl = `${PRODUCTION_URL}/qr/${newToken}`;
+    const { pngBuffer, svgString } = await generateQRImages(qrRedirectUrl);
     const { pngUrl, svgUrl } = await uploadQRImages(supabase, existing.shop_id, pngBuffer, svgString);
 
     const { data: newQr, error: createError } = await supabase
