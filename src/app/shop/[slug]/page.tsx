@@ -4,7 +4,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
 import ShopStorefront from './components/ShopStorefront';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/public';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -13,7 +13,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data: shop } = await supabase
     .from('shops')
     .select('name, short_description, tagline, story, location')
@@ -39,7 +39,7 @@ export const dynamic = 'force-dynamic';
 export default async function ShopStorefrontPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { preview } = await searchParams;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   // Admin preview mode: allow viewing inactive shop/catalogs/products
   const isAdminPreview = preview === 'admin';

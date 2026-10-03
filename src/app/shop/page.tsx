@@ -4,7 +4,7 @@ import Footer from '@/components/Footer';
 import MobileBookingBar from '@/app/components/MobileBookingBar';
 import ScrollAnimationInit from '@/app/components/ScrollAnimationInit';
 import ShopListings from './components/ShopListings';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/public';
 
 export const metadata = {
   title: 'Heritage Collections — Hidden Road Tours',
@@ -17,7 +17,7 @@ export const metadata = {
 export const revalidate = 60;
 
 export default async function ShopPage() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data: shops, error: shopsError } = await supabase?.from('shops')?.select('id, name, slug, short_description, tagline, story, location, founded_year, cover_image_url, image_url, featured, linked_experience_slug')?.eq('active', true)?.order('featured', { ascending: false })?.order('created_at', { ascending: true });
 
   if (shopsError) {
