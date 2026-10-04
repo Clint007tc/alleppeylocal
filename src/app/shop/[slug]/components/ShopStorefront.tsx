@@ -305,13 +305,8 @@ export default function ShopStorefront({ shop, catalogs, standaloneProducts, isA
         <div className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
           <div className="mb-10 sm:mb-14">
             <span className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/40 mb-3 block">The Collection</span>
-            {/* Collection heading: DB-driven from shop field, fallback to shop name */}
             <h2 className="font-fraunces text-3xl sm:text-4xl text-foreground font-medium leading-tight">
-              {shop.story_heading
-                ? `${shop.name} Collection`
-                : shop.tagline
-                  ? shop.tagline
-                  : `${shop.name} — Merchandise`}
+              {shop.name}
             </h2>
             <p className="text-sm text-foreground/50 mt-2 max-w-lg">
               Print-on-demand merchandise inspired by {shop.name}. Each piece tells a story.
