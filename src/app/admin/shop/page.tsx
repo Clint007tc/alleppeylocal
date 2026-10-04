@@ -270,6 +270,9 @@ export default function AdminShopsPage() {
                   <p className="text-stone-600 text-xs mt-0.5 truncate max-w-xs">{shop.short_description ?? shop.tagline ?? ''}</p>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
+                  <Link href={`/admin/shop/${shop.id}/edit`} className="text-xs text-white bg-amber-700 hover:bg-amber-600 transition-colors px-2 py-1 rounded border border-amber-600">
+                    Edit
+                  </Link>
                   <button onClick={() => toggleFeatured(shop)} disabled={saving} className="text-xs text-stone-500 hover:text-amber-400 transition-colors px-2 py-1 rounded border border-stone-700 hover:border-amber-800">
                     {shop.featured ? 'Unfeature' : 'Feature'}
                   </button>

@@ -66,6 +66,7 @@ export async function PATCH(request: NextRequest) {
     'active', 'featured', 'name', 'slug', 'short_description', 'tagline',
     'story', 'heritage', 'location', 'founded_year', 'owner_name', 'owner_story',
     'story_attribution', 'image_url', 'cover_image_url', 'linked_experience_slug', 'photos',
+    'hero_eyebrow', 'hero_title', 'hero_description', 'story_heading',
   ];
   const safeUpdates: Record<string, unknown> = {};
   for (const key of allowedFields) {

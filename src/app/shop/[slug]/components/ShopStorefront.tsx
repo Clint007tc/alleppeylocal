@@ -10,6 +10,7 @@ interface Shop {
   tagline?: string;
   short_description?: string;
   story?: string;
+  story_heading?: string;
   heritage?: string;
   location?: string;
   founded_year?: number;
@@ -21,6 +22,10 @@ interface Shop {
   photos?: string[];
   linked_experience_slug?: string;
   active?: boolean;
+  // Hero / presentation fields (editable via admin)
+  hero_eyebrow?: string;
+  hero_title?: string;
+  hero_description?: string;
 }
 
 interface Product {
@@ -91,6 +96,11 @@ export default function ShopStorefront({ shop, catalogs, standaloneProducts, isA
   const allProducts = [...catalogs.flatMap((c) => c.products), ...standaloneProducts];
   const totalProducts = allProducts.length;
 
+  // Resolve hero content: use editable fields with fallback to defaults
+  const heroEyebrow = shop.hero_eyebrow || (shop.location ?? null);
+  const heroHeading = shop.hero_title || shop.name;
+  const heroSubtext = shop.hero_description || shop.tagline || shop.short_description;
+
   // Local character cards — only show if real data exists
   const characterCards: { icon: string; label: string; text: string }[] = [];
   if (shop.story) characterCards.push({ icon: '📖', label: 'Story', text: shop.story.slice(0, 120) + (shop.story.length > 120 ? '…' : '') });
@@ -134,22 +144,22 @@ export default function ShopStorefront({ shop, catalogs, standaloneProducts, isA
             <span className="text-white/60">{shop.name}</span>
           </div>
 
-          {/* Location */}
-          {shop.location && (
+          {/* Hero Eyebrow (editable: hero_eyebrow, fallback: location) */}
+          {heroEyebrow && (
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-white/50 mb-3">
-              {shop.location}
+              {heroEyebrow}
             </p>
           )}
 
-          {/* Shop name */}
+          {/* Hero Heading (editable: hero_title, fallback: shop.name) */}
           <h1 className="font-fraunces text-4xl sm:text-5xl md:text-6xl lg:text-7xl text-white font-medium leading-none mb-4">
-            {shop.name}
+            {heroHeading}
           </h1>
 
-          {/* Tagline */}
-          {(shop.tagline || shop.short_description) && (
+          {/* Hero Subtext (editable: hero_description, fallback: tagline/short_description) */}
+          {heroSubtext && (
             <p className="text-base sm:text-lg text-white/70 italic mb-8 max-w-xl">
-              {shop.tagline ?? shop.short_description}
+              {heroSubtext}
             </p>
           )}
 
@@ -191,8 +201,9 @@ export default function ShopStorefront({ shop, catalogs, standaloneProducts, isA
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-start">
             <div>
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/40 mb-4 block">The Story</span>
+              {/* Story heading: editable via story_heading, fallback to shop name */}
               <h2 className="font-fraunces text-3xl sm:text-4xl text-foreground font-medium leading-tight mb-6">
-                {shop.name}
+                {shop.story_heading || shop.name}
               </h2>
               {shop.short_description && (
                 <p className="text-base sm:text-lg text-foreground/70 italic leading-relaxed mb-5 border-l-2 border-border pl-4">

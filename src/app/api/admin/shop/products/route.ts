@@ -286,7 +286,7 @@ export async function PATCH(request: NextRequest) {
     'active', 'featured', 'price', 'base_price', 'selling_price', 'compare_at_price',
     'name', 'slug', 'description', 'story_context', 'heritage_note',
     'display_order', 'sort_order', 'product_status', 'product_type', 'category', 'catalog_id',
-    'sku', 'mockup_url', 'design_front_url', 'design_back_url', 'gallery_images',
+    'sku', 'image_url', 'mockup_url', 'design_front_url', 'design_back_url', 'gallery_images',
   ];
   const safeUpdates: Record<string, unknown> = {};
   for (const key of allowedFields) {
