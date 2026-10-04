@@ -44,7 +44,11 @@ export default async function ShopStorefrontPage({ params, searchParams }: Props
   // Admin preview mode: allow viewing inactive shop/catalogs/products
   const isAdminPreview = preview === 'admin';
 
-  let shopQuery = supabase.from('shops').select('*').eq('slug', slug);
+  // Fetch full shop record including all editable fields
+  let shopQuery = supabase
+    .from('shops')
+    .select('id, name, slug, tagline, short_description, story, story_heading, story_attribution, heritage, location, founded_year, owner_name, owner_story, image_url, cover_image_url, photos, linked_experience_slug, active, hero_eyebrow, hero_title, hero_description')
+    .eq('slug', slug);
   if (!isAdminPreview) shopQuery = shopQuery.eq('active', true);
   const { data: shopRaw } = await shopQuery.single();
 
@@ -56,10 +60,10 @@ export default async function ShopStorefrontPage({ params, searchParams }: Props
     photos: Array.isArray(shopRaw.photos) ? shopRaw.photos : [],
   };
 
-  // Fetch catalogs
+  // Fetch catalogs — include display_heading for editable collection heading
   let catalogQuery = supabase
     .from('shop_catalogs')
-    .select('id, name, slug, description, cover_image_url, active, display_order')
+    .select('id, name, slug, description, display_heading, cover_image_url, active, display_order')
     .eq('shop_id', shop.id)
     .order('display_order', { ascending: true });
   if (!isAdminPreview) catalogQuery = catalogQuery.eq('active', true);

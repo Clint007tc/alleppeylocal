@@ -51,6 +51,7 @@ interface Catalog {
   name: string;
   slug: string;
   description?: string;
+  display_heading?: string;
   cover_image_url?: string;
   active?: boolean;
   display_order?: number;
@@ -107,6 +108,9 @@ export default function ShopStorefront({ shop, catalogs, standaloneProducts, isA
   if (shop.heritage) characterCards.push({ icon: '🏛️', label: 'Heritage', text: shop.heritage.slice(0, 120) + (shop.heritage.length > 120 ? '…' : '') });
   if (shop.owner_story) characterCards.push({ icon: '👤', label: 'People', text: shop.owner_story.slice(0, 120) + (shop.owner_story.length > 120 ? '…' : '') });
   if (shop.location) characterCards.push({ icon: '📍', label: 'Place', text: shop.location });
+
+  // Determine if there is any collection content to show
+  const hasCollectionContent = catalogs.length > 0 || standaloneProducts.length > 0;
 
   return (
     <div className="bg-background min-h-screen">
@@ -301,8 +305,13 @@ export default function ShopStorefront({ shop, catalogs, standaloneProducts, isA
         <div className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
           <div className="mb-10 sm:mb-14">
             <span className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/40 mb-3 block">The Collection</span>
+            {/* Collection heading: DB-driven from shop field, fallback to shop name */}
             <h2 className="font-fraunces text-3xl sm:text-4xl text-foreground font-medium leading-tight">
-              Take the Story Home
+              {shop.story_heading
+                ? `${shop.name} Collection`
+                : shop.tagline
+                  ? shop.tagline
+                  : `${shop.name} — Merchandise`}
             </h2>
             <p className="text-sm text-foreground/50 mt-2 max-w-lg">
               Print-on-demand merchandise inspired by {shop.name}. Each piece tells a story.
@@ -310,7 +319,7 @@ export default function ShopStorefront({ shop, catalogs, standaloneProducts, isA
           </div>
 
           {/* Catalog grid */}
-          {catalogs.length === 0 && standaloneProducts.length === 0 ? (
+          {!hasCollectionContent ? (
             <div className="text-center py-20 bg-card border border-border rounded-2xl">
               <div className="text-5xl mb-4 opacity-20">🎨</div>
               <p className="text-foreground/40 text-sm font-medium">Collection coming soon.</p>
@@ -373,6 +382,9 @@ function CatalogSection({ catalog, shopSlug, isAdminPreview }: { catalog: Catalo
   const [expanded, setExpanded] = useState(true);
   const previewSuffix = isAdminPreview ? '?preview=admin' : '';
 
+  // Catalog heading: use display_heading if set, otherwise catalog name
+  const catalogHeading = catalog.display_heading || catalog.name;
+
   return (
     <div>
       {/* Catalog header */}
@@ -387,8 +399,9 @@ function CatalogSection({ catalog, shopSlug, isAdminPreview }: { catalog: Catalo
             {!catalog.active && isAdminPreview && (
               <span className="text-xs font-medium text-amber-400 border border-amber-800 bg-amber-950/30 rounded-full px-2 py-0.5 mr-2">Draft</span>
             )}
+            {/* Catalog heading: DB-driven from display_heading, fallback to name */}
             <h3 className="font-fraunces text-xl sm:text-2xl text-foreground font-medium leading-tight">
-              {catalog.name}
+              {catalogHeading}
             </h3>
             {catalog.description && (
               <p className="text-sm text-foreground/50 mt-1 max-w-lg">{catalog.description}</p>

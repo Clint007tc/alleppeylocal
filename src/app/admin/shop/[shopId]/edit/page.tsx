@@ -37,6 +37,7 @@ interface Catalog {
   name: string;
   slug: string;
   description?: string;
+  display_heading?: string;
   cover_image_url?: string;
   active: boolean;
   display_order: number;
@@ -838,6 +839,7 @@ function CatalogEditorInline({ catalog, shopId, onSaved }: { catalog: Catalog; s
     name: catalog.name,
     slug: catalog.slug,
     description: catalog.description ?? '',
+    display_heading: catalog.display_heading ?? '',
     cover_image_url: catalog.cover_image_url ?? '',
     display_order: String(catalog.display_order),
     active: catalog.active,
@@ -862,6 +864,7 @@ function CatalogEditorInline({ catalog, shopId, onSaved }: { catalog: Catalog; s
         name: form.name,
         slug: form.slug,
         description: form.description || null,
+        display_heading: form.display_heading || null,
         cover_image_url: form.cover_image_url || null,
         display_order: Number(form.display_order) || 0,
         active: form.active,
@@ -887,6 +890,9 @@ function CatalogEditorInline({ catalog, shopId, onSaved }: { catalog: Catalog; s
           <input name="slug" value={form.slug} onChange={handleChange} className={`${inputCls} font-mono`} />
         </Field>
       </div>
+      <Field label="Collection Heading" hint="Displayed as the heading on the storefront. Leave blank to use Catalog Name.">
+        <input name="display_heading" value={form.display_heading} onChange={handleChange} placeholder="e.g. Take the Story Home" className={inputCls} />
+      </Field>
       <Field label="Description">
         <textarea name="description" value={form.description} onChange={handleChange} rows={2} className={textareaCls} />
       </Field>

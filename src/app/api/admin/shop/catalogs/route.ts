@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 
   const { data: catalogs, error } = await supabase
     .from('shop_catalogs')
-    .select('id, shop_id, name, slug, description, cover_image_url, active, display_order, created_at, updated_at')
+    .select('id, shop_id, name, slug, description, display_heading, cover_image_url, active, display_order, created_at, updated_at')
     .eq('shop_id', shopId)
     .order('display_order', { ascending: true })
     .order('created_at', { ascending: true });
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
   if (!ok) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await request.json();
-  const { shop_id, name, slug, description, cover_image_url, active, display_order } = body;
+  const { shop_id, name, slug, description, display_heading, cover_image_url, active, display_order } = body;
 
   if (!shop_id || !name || !slug) {
     return NextResponse.json({ error: 'shop_id, name and slug are required' }, { status: 400 });
@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
       name,
       slug,
       description: description || null,
+      display_heading: display_heading || null,
       cover_image_url: cover_image_url || null,
       active: active ?? false,
       display_order: display_order ?? 0,
@@ -109,7 +110,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true, deleted: true });
   }
 
-  const allowedFields = ['name', 'slug', 'description', 'cover_image_url', 'active', 'display_order'];
+  const allowedFields = ['name', 'slug', 'description', 'display_heading', 'cover_image_url', 'active', 'display_order'];
   const safeUpdates: Record<string, unknown> = {};
   for (const key of allowedFields) {
     if (key in updates) safeUpdates[key] = updates[key];

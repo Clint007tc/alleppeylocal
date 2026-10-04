@@ -44,6 +44,7 @@ interface Catalog {
   name: string;
   slug: string;
   description?: string;
+  display_heading?: string;
   cover_image_url?: string;
   active: boolean;
   display_order: number;
@@ -270,8 +271,11 @@ export default function AdminShopsPage() {
                   <p className="text-stone-600 text-xs mt-0.5 truncate max-w-xs">{shop.short_description ?? shop.tagline ?? ''}</p>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
-                  <Link href={`/admin/shop/${shop.id}/edit`} className="text-xs text-white bg-amber-700 hover:bg-amber-600 transition-colors px-2 py-1 rounded border border-amber-600">
-                    Edit
+                  <Link
+                    href={`/admin/shop/${shop.id}/edit`}
+                    className="text-xs text-white bg-amber-600 hover:bg-amber-500 transition-colors px-3 py-1.5 rounded-md border border-amber-500 font-semibold"
+                  >
+                    ✏ Edit
                   </Link>
                   <button onClick={() => toggleFeatured(shop)} disabled={saving} className="text-xs text-stone-500 hover:text-amber-400 transition-colors px-2 py-1 rounded border border-stone-700 hover:border-amber-800">
                     {shop.featured ? 'Unfeature' : 'Feature'}
@@ -1560,6 +1564,7 @@ function EditCatalogModal({ catalog, onClose, onSaved }: { catalog: Catalog; onC
     name: catalog.name,
     slug: catalog.slug,
     description: catalog.description ?? '',
+    display_heading: catalog.display_heading ?? '',
     cover_image_url: catalog.cover_image_url ?? '',
     display_order: String(catalog.display_order),
     active: catalog.active,
@@ -1584,6 +1589,7 @@ function EditCatalogModal({ catalog, onClose, onSaved }: { catalog: Catalog; onC
         name: form.name,
         slug: form.slug,
         description: form.description || null,
+        display_heading: form.display_heading || null,
         cover_image_url: form.cover_image_url || null,
         display_order: Number(form.display_order) || 0,
         active: form.active,
@@ -1626,6 +1632,11 @@ function EditCatalogModal({ catalog, onClose, onSaved }: { catalog: Catalog; onC
               <label className="text-stone-400 text-xs block mb-1">Slug *</label>
               <input name="slug" value={form.slug} onChange={handleChange} className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500 font-mono" />
             </div>
+          </div>
+          <div>
+            <label className="text-stone-400 text-xs block mb-1">Collection Heading</label>
+            <input name="display_heading" value={form.display_heading} onChange={handleChange} placeholder="e.g. Take the Story Home (leave blank to use Catalog Name)" className="w-full bg-stone-800 border border-stone-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-stone-500" />
+            <p className="text-stone-600 text-xs mt-0.5">Displayed as the heading on the storefront collection section</p>
           </div>
           <div>
             <label className="text-stone-400 text-xs block mb-1">Description</label>
