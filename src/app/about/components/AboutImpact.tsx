@@ -26,7 +26,7 @@ export default function AboutImpact() {
               <span className="italic text-lime">GIVES BACK.</span>
             </h2>
             <p className="text-white/65 text-base leading-relaxed">
-              Hidden Road Tour is designed to keep more tourism value within the local community. When you book with us, your money goes directly to the people who make the experience possible.
+              Hidden Road Tours is designed to keep more tourism value within the local community. When you book with us, your money goes directly to the people who make the experience possible.
             </p>
           </div>
         </div>

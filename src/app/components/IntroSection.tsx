@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 
 export default function IntroSection() {
   return (
@@ -9,16 +9,18 @@ export default function IntroSection() {
         <div className="grid lg:grid-cols-2 gap-10 sm:gap-12 lg:gap-20 items-center">
           {/* Image */}
           <div className="animate-on-scroll order-2 lg:order-1">
-            <div className="relative overflow-hidden rounded-3xl rounded-tr-7xl aspect-[4/5] shadow-2xl">
-              <AppImage
-                src="https://images.unsplash.com/photo-1678510132643-2c9bfcbf3ac7"
-                alt="Kerala fishermen casting traditional nets at sunrise over calm Alleppey backwaters — golden morning light, coconut palms reflected in still water"
+            <div className="relative overflow-hidden rounded-3xl rounded-tr-7xl shadow-2xl" style={{ aspectRatio: '4/5' }}>
+              <Image
+                src="/assets/images/kerala_hidden_road.png"
+                alt="A narrow winding Kerala backroad disappearing into lush tropical palms and jungle — golden morning light filtering through the canopy, the road that leads somewhere most visitors never find"
                 fill
-                className="w-full h-full object-cover"
-                sizes="(max-width: 1024px) 100vw, 50vw" />
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                loading="lazy"
+              />
               {/* Caption overlay */}
               <div className="absolute bottom-5 left-5 bg-background/85 backdrop-blur-sm rounded-xl px-4 py-2 border border-border">
-                <p className="text-foreground/70 text-xs">5:48 AM — Kuttanad</p>
+                <p className="text-foreground/70 text-xs">Kerala — The Hidden Road</p>
               </div>
               {/* Gradient overlay */}
               <div className="absolute inset-0 bg-gradient-to-t from-background/40 via-transparent to-transparent" />
@@ -63,6 +65,6 @@ export default function IntroSection() {
           </div>
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }

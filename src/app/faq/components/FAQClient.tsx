@@ -8,8 +8,8 @@ const faqSections = [
     category: 'The Experience',
     items: [
       {
-        q: 'Why only 10 guests per day?',
-        a: "Because we believe you can't experience local life from inside a crowd. Ten guests per day is a deliberate decision — not a capacity limitation. Smaller groups mean more conversation, more flexibility, more interaction with local people and a genuinely personal experience.",
+        q: 'Why only 10 guests per experience?',
+        a: "Because we believe you can't experience local life from inside a crowd. Up to 10 guests per experience — morning and evening separately — is a deliberate decision, not a capacity limitation. Smaller groups mean more conversation, more flexibility, more interaction with local people and a genuinely personal experience. Together, never more than 20 guests per day.",
       },
       {
         q: 'Are the experiences suitable for solo travelers?',
@@ -97,7 +97,7 @@ const faqSections = [
     items: [
       {
         q: 'What is the cancellation policy?',
-        a: 'Free cancellation is available up to 48 hours before the experience. Cancellations made within 48 hours of the experience are non-refundable. If Hidden Road Tour cancels due to weather or safety concerns, a full refund is provided.',
+        a: 'Free cancellation is available up to 48 hours before the experience. Cancellations made within 48 hours of the experience are non-refundable. If Hidden Road Tours cancels due to weather or safety concerns, a full refund is provided.',
       },
       {
         q: 'Can I reschedule?',

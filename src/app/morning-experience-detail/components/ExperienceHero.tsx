@@ -1,16 +1,30 @@
 import React from 'react';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
+import type { SessionConfig } from '@/lib/sessions/types';
+import { formatTime } from '@/lib/sessions/formatters';
 
-export default function ExperienceHero() {
+interface ExperienceHeroProps {
+  session: SessionConfig | null;
+}
+
+export default function ExperienceHero({ session }: ExperienceHeroProps) {
+  const timeRange = session
+    ? `${formatTime(session.startTime)} – ${formatTime(session.endTime)}`
+    : null;
+
+  const capacityLabel = session ? `Max ${session.capacity} guests` : 'Max 10 guests';
+
   return (
-    <section className="relative w-full h-[55vh] sm:h-[60vh] md:h-[70vh] overflow-hidden rounded-b-5xl">
-      <AppImage
+    <section className="relative w-full overflow-hidden rounded-b-5xl" style={{ height: 'clamp(320px, 60vh, 560px)' }}>
+      <Image
         src="/assets/images/C0F2D402-2993-43CE-B588-E4739D79F53B-1789944383763.png"
         alt="Alleppey morning experience — authentic Kerala backwaters at sunrise with golden light, coconut palms and local life"
         fill
         priority
-        className="w-full h-full object-cover"
-        sizes="100vw" />
+        className="object-cover"
+        sizes="100vw"
+        quality={85}
+      />
       {/* Strong dark overlay for text legibility */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/30" />
       <div className="absolute inset-0 hero-grain pointer-events-none" />
@@ -27,11 +41,24 @@ export default function ExperienceHero() {
             Wake up before the crowds.
           </p>
           <div className="flex flex-wrap gap-2 sm:gap-4 mt-4 sm:mt-5">
-            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">⏱ 5 hours (5:30 AM – 10:30 AM)</span>
-            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">👥 Max 10 guests</span>
-            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">🛵 Company fleet</span>
+            {timeRange ? (
+              <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+                ⏱ {timeRange}
+              </span>
+            ) : (
+              <span className="text-xs text-white/60 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+                ⏱ Time unavailable
+              </span>
+            )}
+            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+              👥 {capacityLabel}
+            </span>
+            <span className="text-xs text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/20">
+              🛵 Company fleet
+            </span>
           </div>
         </div>
       </div>
-    </section>);
+    </section>
+  );
 }

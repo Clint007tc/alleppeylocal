@@ -57,7 +57,7 @@ export default function TenGuestSection() {
               </div>
               {/* Our experience */}
               <div className="rounded-2xl p-4 sm:p-5" style={{ border: '1px solid rgba(124,58,237,0.4)', background: 'rgba(124,58,237,0.08)' }}>
-                <p className="text-xs uppercase tracking-widest mb-3 sm:mb-4 font-semibold" style={{ color: '#A3E635' }}>Hidden Road Tour</p>
+                <p className="text-xs uppercase tracking-widest mb-3 sm:mb-4 font-semibold" style={{ color: '#A3E635' }}>Hidden Road Tours</p>
                 <ul className="space-y-2">
                   {['Small group', 'Flexible pace', 'Personal', 'Local stories', 'Real access']?.map((item) => (
                     <li key={item} className="flex items-center gap-2 text-xs sm:text-sm text-foreground">

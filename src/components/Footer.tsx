@@ -1,7 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
-import AppLogo from '@/components/ui/AppLogo';
+import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
+import { FaWhatsapp } from 'react-icons/fa';
 
 const footerLinks = {
   experiences: [
@@ -14,7 +15,7 @@ const footerLinks = {
     { label: 'Our Hosts', href: '/about#hosts' },
     { label: 'Gallery', href: '/gallery' },
     { label: 'Our Story', href: '/about' },
-    { label: 'Journal', href: '/faq' },
+    { label: 'Local Market', href: '/shop' },
   ],
   info: [
     { label: 'FAQ', href: '/faq' },
@@ -36,16 +37,17 @@ export default function Footer() {
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-8 sm:gap-10 mb-10 sm:mb-12">
           {/* Brand */}
           <div className="col-span-2 lg:col-span-2">
-            <div className="flex items-center gap-2.5 mb-4">
-              <AppLogo size={34} />
-              <div className="flex flex-col leading-none">
-                <span className="font-fraunces text-base font-semibold text-foreground leading-none">
-                  HIDDEN ROAD
-                </span>
-                <span className="text-[9px] font-medium text-lime uppercase tracking-[0.2em] leading-none mt-0.5">
-                  TOURS
-                </span>
-              </div>
+            <div className="mb-4">
+              <Link href="/" aria-label="Hidden Road Tours — Home">
+                <Image
+                  src="/assets/images/ChatGPT_Image_Sep_25__2026__01_02_14_AM-1790278366080.png"
+                  alt="Hidden Road Tours"
+                  width={180}
+                  height={64}
+                  className="object-contain"
+                  style={{ maxHeight: '64px', width: 'auto' }}
+                />
+              </Link>
             </div>
             <p className="text-foreground/50 text-sm leading-relaxed max-w-xs mb-3">
               Take the road less travelled.
@@ -60,8 +62,8 @@ export default function Footer() {
               <a href="#" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="Instagram">
                 <Icon name="InstagramIcon" size={17} />
               </a>
-              <a href="https://wa.me/919774412301" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="WhatsApp">
-                <Icon name="MessageCircleIcon" size={17} />
+              <a href="https://wa.me/919774412301" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="Contact Hidden Road Tours on WhatsApp">
+                <FaWhatsapp size={17} aria-hidden="true" />
               </a>
               <a href="mailto:hello@hiddenroadtours.com" className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-foreground/40 hover:text-lime hover:border-lime/40 transition-all" aria-label="Email">
                 <Icon name="MailIcon" size={17} />

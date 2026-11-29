@@ -1,19 +1,46 @@
 import React from 'react';
 import Link from 'next/link';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
+import type { SessionConfig } from '@/lib/sessions/types';
+import { formatTime, formatPrice } from '@/lib/sessions/formatters';
 
-export default function HeroSection() {
+interface HeroSectionProps {
+  morningSession: SessionConfig | null;
+  eveningSession: SessionConfig | null;
+}
+
+export default function HeroSection({ morningSession, eveningSession }: HeroSectionProps) {
+  const morningTimeRange =
+    morningSession
+      ? `${formatTime(morningSession.startTime)} – ${formatTime(morningSession.endTime)}`
+      : null;
+
+  const eveningTimeRange =
+    eveningSession
+      ? `${formatTime(eveningSession.startTime)} – ${formatTime(eveningSession.endTime)}`
+      : null;
+
+  const morningPrice = morningSession
+    ? formatPrice(morningSession.price, morningSession.currency)
+    : null;
+
+  const eveningPrice = eveningSession
+    ? formatPrice(eveningSession.price, eveningSession.currency)
+    : null;
+
   return (
     <section className="relative w-full min-h-screen overflow-hidden bg-background rounded-bl-7xl md:rounded-bl-8xl">
-      {/* Background Image — Kuttanad backwaters, Kerala */}
-      <AppImage
+      {/* Background Image — optimized, single responsive source */}
+      <Image
         src="/assets/images/kuttanad_hero.png"
-        alt="Kuttanad backwaters Kerala — vast emerald paddy fields below sea level with intricate canals, traditional wooden boats on still water, coconut palm groves and village houses in golden morning light"
+        alt="Kuttanad backwaters Kerala — emerald paddy fields with canals, traditional wooden boats on still water, coconut palms in golden morning light"
         fill
         priority
-        className="absolute inset-0 w-full h-full object-cover opacity-45"
-        sizes="100vw" />
+        className="absolute inset-0 object-cover opacity-45"
+        sizes="100vw"
+        quality={75}
+      />
 
       {/* Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/55 to-background/95" />
@@ -78,7 +105,7 @@ export default function HeroSection() {
               {/* Trust Indicators */}
               <div className="flex flex-wrap gap-3 sm:gap-4">
                 {['Local hosts', 'Small groups only', 'Authentic experiences', 'Safety first']?.map((item) =>
-                <div key={item} className="flex items-center gap-1.5 text-xs text-foreground/60">
+                  <div key={item} className="flex items-center gap-1.5 text-xs text-foreground/60">
                     <Icon name="CheckCircleIcon" size={13} className="text-lime" />
                     {item}
                   </div>
@@ -89,33 +116,55 @@ export default function HeroSection() {
             {/* Floating Info Card */}
             <div className="hidden lg:block">
               <div className="bg-card/90 backdrop-blur-md border border-border rounded-3xl p-6 xl:p-7 max-w-xs ml-auto shadow-2xl" style={{ boxShadow: '0 20px 60px rgba(124,58,237,0.25)' }}>
-                <p className="text-xs uppercase tracking-widest text-lime mb-4 font-semibold">Today&apos;s Availability</p>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between border-b border-border pb-4">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-lg">🌅</span>
-                        <span className="text-foreground font-semibold text-sm">Morning</span>
+                <p className="text-xs uppercase tracking-widest text-lime mb-4 font-semibold">Experiences</p>
+
+                {morningSession === null && eveningSession === null ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    Session information currently unavailable.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {morningSession && morningSession.active && (
+                      <div className="flex items-center justify-between border-b border-border pb-4">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-lg">🌅</span>
+                            <span className="text-foreground font-semibold text-sm">Morning</span>
+                          </div>
+                          {morningTimeRange && (
+                            <p className="text-foreground/40 text-xs">{morningTimeRange}</p>
+                          )}
+                          {morningPrice && (
+                            <p className="text-foreground/60 text-xs mt-0.5">{morningPrice} / guest</p>
+                          )}
+                        </div>
+                        <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
+                          Up to {morningSession.capacity} guests
+                        </span>
                       </div>
-                      <p className="text-foreground/40 text-xs">5:30 AM – 10:30 AM</p>
-                    </div>
-                    <span className="text-lime text-xs font-semibold bg-lime/10 px-2.5 py-1 rounded-full border border-lime/20">
-                      4 spots left
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-lg">🌴</span>
-                        <span className="text-foreground font-semibold text-sm">Evening</span>
+                    )}
+                    {eveningSession && eveningSession.active && (
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-lg">🌴</span>
+                            <span className="text-foreground font-semibold text-sm">Evening</span>
+                          </div>
+                          {eveningTimeRange && (
+                            <p className="text-foreground/40 text-xs">{eveningTimeRange}</p>
+                          )}
+                          {eveningPrice && (
+                            <p className="text-foreground/60 text-xs mt-0.5">{eveningPrice} / guest</p>
+                          )}
+                        </div>
+                        <span className="text-foreground/60 text-xs font-medium bg-foreground/8 px-2.5 py-1 rounded-full border border-border">
+                          Up to {eveningSession.capacity} guests
+                        </span>
                       </div>
-                      <p className="text-foreground/40 text-xs">3:30 PM – 9:00 PM</p>
-                    </div>
-                    <span className="text-pink text-xs font-semibold bg-pink/10 px-2.5 py-1 rounded-full border border-pink/20">
-                      3 spots left
-                    </span>
+                    )}
                   </div>
-                </div>
+                )}
+
                 <Link
                   href="/morning-experience-detail"
                   className="mt-6 w-full text-white font-semibold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition-all hover:scale-105"
@@ -128,6 +177,6 @@ export default function HeroSection() {
           </div>
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }

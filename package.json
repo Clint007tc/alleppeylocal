@@ -1,5 +1,5 @@
 {
-  "name": "alleppeylocal",
+  "name": "hidden-road-tours",
   "version": "0.1.0",
   "private": true,
   "rocketCritical": {
@@ -51,11 +51,15 @@
   "dependencies": {
     "@dhiwise/component-tagger": "^1.0.16",
     "@heroicons/react": "^2.2.0",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.117.1",
     "@tailwindcss/forms": "^0.5.10",
     "@tailwindcss/typography": "^0.5.16",
     "next": "15.5.18",
+    "qrcode": "1.5.4",
     "react": "19.0.3",
     "react-dom": "19.0.3",
+    "react-icons": "5.7.0",
     "recharts": "^2.15.2",
     "lucide-react": "^1.7.0"
   },
@@ -63,6 +67,7 @@
     "@eslint/eslintrc": "^3",
     "@netlify/plugin-nextjs": "^5.11.1",
     "@types/node": "^20",
+    "@types/qrcode": "1.5.5",
     "@types/react": "19.0.3",
     "@types/react-dom": "19.0.3",
     "@typescript-eslint/eslint-plugin": "^8.29.0",

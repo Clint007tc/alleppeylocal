@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import AppLogo from '@/components/ui/AppLogo';
+import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
+import { FaWhatsapp } from 'react-icons/fa';
 
 const navLinks = [
   { label: 'Experiences', href: '/#experiences' },
   { label: 'Our Hosts', href: '/#hosts' },
+  { label: 'Local Market', href: '/shop' },
   { label: 'Our Story', href: '/about' },
   { label: 'Gallery', href: '/gallery' },
   { label: 'Private', href: '/private-experiences' },
@@ -45,19 +47,27 @@ export default function Header() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 lg:h-20">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group flex-shrink-0">
-              <AppLogo
-                size={32}
-                className="transition-transform duration-300 group-hover:scale-105 sm:w-9 sm:h-9"
+            <Link href="/" className="flex items-center flex-shrink-0 group" aria-label="Hidden Road Tours — Home">
+              {/* Desktop / Tablet: full logo image */}
+              <Image
+                src="/assets/images/ChatGPT_Image_Sep_25__2026__01_02_14_AM-1790278366080.png"
+                alt="Hidden Road Tours"
+                width={160}
+                height={56}
+                className="hidden sm:block object-contain transition-transform duration-300 group-hover:scale-105"
+                style={{ maxHeight: '52px', width: 'auto' }}
+                priority
               />
-              <div className="flex flex-col leading-none">
-                <span className="font-fraunces text-sm sm:text-base font-semibold text-foreground tracking-tight leading-none">
-                  HIDDEN ROAD
-                </span>
-                <span className="text-[9px] sm:text-[10px] font-medium text-lime uppercase tracking-[0.2em] leading-none mt-0.5">
-                  TOUR
-                </span>
-              </div>
+              {/* Mobile: compact logo (square crop of emblem area) */}
+              <Image
+                src="/assets/images/ChatGPT_Image_Sep_25__2026__01_02_14_AM-1790278366080.png"
+                alt="Hidden Road Tours"
+                width={40}
+                height={40}
+                className="block sm:hidden object-contain transition-transform duration-300 group-hover:scale-105"
+                style={{ maxHeight: '40px', width: 'auto' }}
+                priority
+              />
             </Link>
 
             {/* Desktop Nav */}
@@ -82,7 +92,7 @@ export default function Header() {
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-sm font-medium text-foreground/50 hover:text-foreground transition-colors"
               >
-                <Icon name="MessageCircleIcon" size={15} className="text-lime" />
+                <FaWhatsapp size={18} className="text-lime" aria-hidden="true" />
                 WhatsApp
               </a>
               <Link
@@ -145,7 +155,7 @@ export default function Header() {
                 rel="noopener noreferrer"
                 className="w-full border border-border text-foreground font-medium text-base py-4 rounded-2xl text-center flex items-center justify-center gap-2 hover:bg-foreground/5 transition-colors"
               >
-                <Icon name="MessageCircleIcon" size={18} className="text-lime" />
+                <FaWhatsapp size={20} className="text-lime" aria-hidden="true" />
                 WhatsApp Us
               </a>
             </div>

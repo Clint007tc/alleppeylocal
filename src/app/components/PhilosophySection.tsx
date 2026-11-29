@@ -1,5 +1,5 @@
 import React from 'react';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
 
 export default function PhilosophySection() {
   return (
@@ -34,58 +34,63 @@ export default function PhilosophySection() {
 
             <div className="mt-8 grid grid-cols-2 gap-4">
               {[
-              { label: 'Local access', desc: 'Places most visitors never find' },
-              { label: 'Human connection', desc: 'People, not just places' },
-              { label: 'Food & culture', desc: 'Authentic, not curated' },
-              { label: 'Movement & discovery', desc: 'The road is the experience' }]?.
-              map((item, idx) => {
+                { label: 'Local access', desc: 'Places most visitors never find' },
+                { label: 'Human connection', desc: 'People, not just places' },
+                { label: 'Food & culture', desc: 'Authentic, not curated' },
+                { label: 'Movement & discovery', desc: 'The road is the experience' }
+              ]?.map((item, idx) => {
                 const colors = ['#A3E635', '#7C3AED', '#EC4899', '#38BDF8'];
                 return (
                   <div key={item?.label} className="border border-border rounded-xl p-4 bg-background/50" style={{ borderColor: `${colors?.[idx]}25` }}>
                     <p className="font-semibold text-sm mb-1" style={{ color: colors?.[idx] }}>{item?.label}</p>
                     <p className="text-muted-foreground text-xs leading-relaxed">{item?.desc}</p>
-                  </div>);
-
+                  </div>
+                );
               })}
             </div>
           </div>
 
-          {/* Images — asymmetric bento — all authentic Alleppey */}
+          {/* Images — asymmetric bento */}
           <div className="animate-on-scroll grid grid-cols-2 gap-3 sm:gap-4" style={{ transitionDelay: '150ms' }}>
-            {/* Tall left: fishermen on backwaters */}
-            <div className="relative overflow-hidden rounded-2xl aspect-[3/4] col-span-1">
-              <AppImage
-                src="https://img.rocket.new/generatedImages/rocket_gen_img_1958cc303-1772360044422.png"
-                alt="Kerala fisherman casting traditional nets at sunrise over Alleppey backwaters, golden atmospheric light"
+            {/* Tall left: Kerala hidden road */}
+            <div className="relative overflow-hidden rounded-2xl col-span-1" style={{ aspectRatio: '3/4' }}>
+              <Image
+                src="/assets/images/kerala_hidden_road.png"
+                alt="A narrow winding Kerala backroad disappearing into lush tropical palms — golden morning light filtering through the canopy, the hidden road that leads somewhere most visitors never find"
                 fill
-                className="w-full h-full object-cover"
-                sizes="(max-width: 1024px) 50vw, 25vw" />
+                className="object-cover"
+                sizes="(max-width: 1024px) 50vw, 25vw"
+                loading="lazy"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-background/50 via-transparent to-transparent" />
             </div>
             <div className="flex flex-col gap-3 sm:gap-4">
-              {/* Top right: Kuttanad paddy fields */}
-              <div className="relative overflow-hidden rounded-2xl aspect-square">
-                <AppImage
-                  src="https://images.unsplash.com/photo-1640735830720-75ea1b6b3818"
-                  alt="Vast Kuttanad paddy fields stretching to the horizon — lush green rice paddies of Kerala, the rice bowl of India"
+              {/* Top right: Kerala fisherman */}
+              <div className="relative overflow-hidden rounded-2xl" style={{ aspectRatio: '1/1' }}>
+                <Image
+                  src="https://img.rocket.new/generatedImages/rocket_gen_img_1958cc303-1772360044422.png"
+                  alt="Kerala fisherman casting traditional nets at sunrise over Alleppey backwaters, golden atmospheric light"
                   fill
-                  className="w-full h-full object-cover"
-                  sizes="(max-width: 1024px) 50vw, 25vw" />
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 50vw, 25vw"
+                  loading="lazy"
+                />
               </div>
               {/* Bottom right: Kerala village road */}
-              <div className="relative overflow-hidden rounded-2xl aspect-square">
-                <AppImage
+              <div className="relative overflow-hidden rounded-2xl" style={{ aspectRatio: '1/1' }}>
+                <Image
                   src="https://images.unsplash.com/photo-1652079015299-b3ce5e49e21a"
                   alt="Narrow Kerala village road lined with coconut palms and tropical vegetation, golden afternoon light filtering through"
                   fill
-                  className="w-full h-full object-cover"
-                  sizes="(max-width: 1024px) 50vw, 25vw" />
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 50vw, 25vw"
+                  loading="lazy"
+                />
               </div>
             </div>
           </div>
         </div>
       </div>
-    </section>);
-
-
+    </section>
+  );
 }

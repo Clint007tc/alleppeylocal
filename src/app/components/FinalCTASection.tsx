@@ -1,17 +1,20 @@
 import React from 'react';
 import Link from 'next/link';
-import AppImage from '@/components/ui/AppImage';
+import Image from 'next/image';
+import { FaWhatsapp } from 'react-icons/fa';
 
 export default function FinalCTASection() {
   return (
     <section className="relative overflow-hidden min-h-[65vh] sm:min-h-[70vh] flex items-center">
       {/* Background — Alleppey backwaters at sunset */}
-      <AppImage
+      <Image
         src="https://images.unsplash.com/photo-1630380760875-741991e3021c"
         alt="Alleppey backwaters at sunset — dramatic golden sky reflected in still Kerala waterways, silhouettes of coconut palms and fishing boats"
         fill
-        className="absolute inset-0 w-full h-full object-cover"
-        sizes="100vw" />
+        className="absolute inset-0 object-cover"
+        sizes="100vw"
+        loading="lazy"
+      />
       <div className="absolute inset-0 bg-gradient-to-b from-background/92 via-background/75 to-background/97" />
       <div className="absolute inset-0 hero-grain pointer-events-none" />
       {/* Colour blobs */}
@@ -20,7 +23,7 @@ export default function FinalCTASection() {
 
       <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center py-16 sm:py-20">
         <span className="inline-block text-xs font-semibold uppercase tracking-widest text-lime border border-lime/30 rounded-full px-3 py-1 mb-6">
-          Hidden Road Tour
+          Hidden Road Tours
         </span>
         <h2 className="font-fraunces text-hero-xl text-foreground font-medium mb-4 leading-[0.95]">
           I&apos;ve seen Alleppey before.
@@ -44,7 +47,7 @@ export default function FinalCTASection() {
             target="_blank"
             rel="noopener noreferrer"
             className="border border-foreground/25 text-foreground font-medium px-7 sm:px-8 py-3.5 sm:py-4 rounded-full text-sm transition-all duration-300 hover:bg-foreground/8 hover:border-foreground/40 flex items-center justify-center gap-2">
-            <span>💬</span>
+            <FaWhatsapp size={18} className="text-lime" aria-hidden="true" />
             Chat on WhatsApp
           </a>
         </div>
@@ -54,6 +57,6 @@ export default function FinalCTASection() {
           Up to 10 guests per experience. Up to 20 per day.
         </div>
       </div>
-    </section>);
-
+    </section>
+  );
 }
